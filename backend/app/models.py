@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -101,3 +102,70 @@ class Lesson(GoalRef):
 class Material(Body):
     explanation: Text
     activity: Text
+
+class Record(Body):
+    id: UUID
+    created_at: datetime
+
+
+class ProfileRow(Record):
+    email: str | None
+    full_name: str
+    preferred_language: str
+
+
+class SkillRow(Record):
+    skill_name: str
+    description: str
+    category: str
+
+
+class Owned(Record):
+    user_id: UUID
+
+
+class GoalRow(Owned, Goal):
+    status: Status
+
+
+class PathRow(Owned, Path):
+    skill_id: UUID
+    completed_steps: int
+    status: Status
+    updated_at: datetime
+
+
+class SessionRow(Session):
+    id: UUID
+    user_id: UUID
+    skill_id: UUID
+    status: Literal["active", "completed"]
+    started_at: datetime
+    completed_at: datetime | None
+
+
+class EvaluationRow(Owned, Result):
+    attempt_id: UUID
+
+
+class AttemptRow(Owned, Attempt):
+    pass
+
+
+class Submission(AttemptRow):
+    evaluation: EvaluationRow | None
+    evaluation_error: str | None = None
+
+
+class Event(Owned):
+    skill_id: UUID
+    event_type: str
+    event_data: dict
+
+
+class Progress(Body):
+    sessions_started: int
+    sessions_completed: int
+    attempts: int
+    evaluations: int
+    average_score: float | None
