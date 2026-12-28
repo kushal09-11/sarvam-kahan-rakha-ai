@@ -7,6 +7,7 @@ import { billCalendar } from '../lib/ics';
 import { cleanJpeg } from '../lib/jpeg';
 import { checkSecret, isBlocked, noteTry, photoLevel, soundKey, viewFor, weakWord } from '../lib/lock';
 import { newHome } from '../lib/make';
+import { latest } from '../lib/latest';
 import { findItems } from '../lib/match';
 import { isPhone, telLink } from '../lib/phone';
 import { score } from '../lib/score';
@@ -169,6 +170,14 @@ test('Ghar Score does not count things that are not ready', () => {
   const h = home(); kept(h, 'passport', { placeText: '' }); kept(h, 'passport photos'); h.bills = [bill('tax', 3, { lastDone: NOW })];
   h.members.push({ id: 'a', name: 'A', lang: 'hi-IN', role: 'family', approved: false }, { id: 'g', name: 'G', lang: 'hi-IN', role: 'guest', approved: false });
   assert.equal(score(h).points, 0); kept(h, 'pan card', { placeId: 'p1', placeText: '' }); assert.equal(score(h).points, 1);
+});
+test('a slow, older reply never replaces a newer one', async () => {
+  const waiting: { ok: (x: string) => void; no: (e: Error) => void }[] = [], seen: string[] = [];
+  const load = latest(() => new Promise<string>((ok, no) => waiting.push({ ok, no })), (x) => seen.push(x), (e) => seen.push(e.message));
+  const a = load(), b = load(); waiting[1].ok('new'); await b; waiting[0].ok('old'); await a; assert.deepEqual(seen, ['new']);
+  const c = load(), d = load(); waiting[2].ok('unlocked'); await c; waiting[3].ok('locked'); await d; assert.deepEqual(seen, ['new', 'locked']);
+  const e = load(), f = load(); waiting[5].ok('newest'); await f; waiting[4].no(new Error('late error')); await e; assert.deepEqual(seen, ['new', 'locked', 'newest']);
+  const g = load(); waiting[6].no(new Error('no internet')); await g; assert.equal(seen.at(-1), 'no internet');
 });
 test('phone numbers', () => {
   for (const p of ['112', '+91 98765 43210', '1800-22-1111']) assert.ok(isPhone(p), p);

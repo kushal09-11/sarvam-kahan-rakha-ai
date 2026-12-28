@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LANGS } from '@/lib/langs';
+import { latest } from '@/lib/latest';
 import type { SeenBill } from '@/lib/lock';
 import type { Contact, Item, Level, Member, Pin } from '@/lib/types';
 import { Bills } from './bills';
@@ -26,7 +27,7 @@ export default function App() {
   const [placeId, setPlaceId] = useState<string | null>(null), [adding, setAdding] = useState(false), [unlock, setUnlock] = useState<{ then?: Req } | null>(null);
   const [addBill, setAddBill] = useState(false), [contact, setContact] = useState<Kind | null>(null);
   const sound = useRef<HTMLAudioElement | null>(null);
-  const load = useCallback(async () => { try { setS(await api<State>('home')); } catch (e) { setErr((e as Error).message); } }, []);
+  const [load] = useState(() => latest(() => api<State>('home'), setS, (e) => setErr(e.message)));
   useEffect(() => { load(); }, [load]);
   // When the five minutes end, the locked picture leaves the screen too.
   useEffect(() => { if (!s?.until) return; const t = setTimeout(() => { setAns((a) => (a?.hush ? null : a)); setPlaceId(null); setS((x) => x && { ...x, bills: x.bills.map(shutBill) }); load(); }, Math.max(0, s.until - Date.now()) + 300); return () => clearTimeout(t); }, [s?.until, load]);
