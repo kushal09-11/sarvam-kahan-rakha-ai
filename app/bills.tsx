@@ -7,7 +7,7 @@ import type { Text } from '@/lib/text';
 import type { Bill, Repeat } from '@/lib/types';
 import { api, shrink } from './client';
 import { useText } from './lang';
-import { LevelPick, LockIcon, PhotoInput, Sheet } from './parts';
+import { Leaf, LevelPick, LockIcon, PhotoInput, Sheet } from './parts';
 
 type Open = Bill & { hidden: false };
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -27,7 +27,7 @@ export function Bills({ bills, ai, guest, approved, today, add, setAdd, load, un
   return <section><div className="head"><h2>{t('Bills and recharges')}</h2>{!guest && <button className="btn" onClick={() => setAdd(true)}>{t('Add a bill')}</button>}</div>
     {err && <p className="err" role="alert">{t.msg(err)}</p>}
     {open.length + shut.length > 0 ? <ul className="list">
-      {open.map((b) => <li key={b.id}>{guest ? <span className="grow">{text(b)}</span> : <button className="itembtn" onClick={() => setSheet(b.id)}>{text(b)}</button>}{b.level === 'locked' && <LockIcon />}
+      {open.map((b) => <li key={b.id}><Leaf date={b.due} late={b.due < today} />{guest ? <span className="grow">{text(b)}</span> : <button className="itembtn" onClick={() => setSheet(b.id)}>{text(b)}</button>}{b.level === 'locked' && <LockIcon />}
         {!guest && (b.lastDone === today ? <span className="note">{t('Done today')}</span> : <button className="btn" aria-label={t('Done: {bill}', { bill: b.name })} disabled={!!busy} onClick={() => done(b.id)}>{t(busy === b.id ? 'Saving…' : 'Done')}</button>)}</li>)}
       {shut.map((b) => <li key={b.id}><button className="itembtn" onClick={unlock}><b>{up(t.word(b.name))}</b><small>{t('Locked')}</small></button><LockIcon /></li>)}</ul>
       : <p className="note">{t(guest ? 'No bills to show.' : 'No bills yet. Say “Jio recharge ends on 14 January”.')}</p>}

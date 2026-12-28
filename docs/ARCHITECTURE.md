@@ -185,7 +185,9 @@ app/            screens and API routes
   contacts.tsx  important numbers
   parts.tsx     microphone, sheets and photo button
   client.ts     requests, photo shrinking and recording
-  welcome.tsx   first screen, start and join
+  welcome.tsx   first screen: the scroll story, start and join
+  almirah3d.ts  the 3D almirah on the first screen, drawn in WebGL2 without a package
+  spot.tsx      the brass ring that follows the mouse
 lib/
   lock.ts       levels, safety word, what may leave the server
   sound.ts      matches typed and spoken safety words

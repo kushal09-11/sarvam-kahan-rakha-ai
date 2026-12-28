@@ -8,6 +8,9 @@ export const KEYS = [
   'Try a sample home', 'Start my home', 'Join my family', 'Home name', 'Your name', 'Your language', 'Family PIN', '4 to 6 digits. Family uses it to join.',
   'Safety word', 'Two words you can say aloud. It opens locked things.', 'A colour and an animal', 'Backup code', '6 digits, optional. For a sore throat or a noisy room.',
   'Write the safety word on paper. It is stored scrambled, so nobody can read it back to you.', 'Start', 'Home code', 'The owner can see it in the app.', 'Leave empty to join as a guest.', 'Join',
+  // The story below it
+  'One person knows where everything is.', 'When they are asleep or travelling, everyone else opens every drawer.', 'Say it once, as you put it away.', '“The insurance card is in the blue file.” One sentence, not a weekend of sorting.', 'Anyone can ask, in any of 11 languages.', 'Tap one to see where it is.',
+  'Private things stay locked.', 'They open only with a phone you approved and your safety word.', 'It remembers dates and borrowers too.', 'Ask who has the drill, or when the next bill is due.', 'Start with one thing today.', 'Say where your insurance card is kept. Add the rest as you put things away.',
   // Main screen
   'Opening…', 'Try again', 'This is a sample home, and only you can see your copy. Ask for the insurance card. The safety word is {word}.', 'You said: {text}',
   'Listening. Tap to stop.', 'Looking…', 'What are you looking for?', 'Tap and ask, or say where you kept something', '{Place}, with {item} marked', 'Photo from {date}',

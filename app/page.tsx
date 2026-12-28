@@ -10,8 +10,9 @@ import { api, CHECK, shrink } from './client';
 import { Contacts, type Kind } from './contacts';
 import { LangBox, Rich, useLang, useText } from './lang';
 import { Lent } from './lend';
-import { LevelPick, LockIcon, Mic, Photo, PhotoInput, Sheet, Slow } from './parts';
+import { LevelPick, LockIcon, Mic, Photo, PhotoInput, PlacePic, Sheet, Slow, useLean } from './parts';
 import { GharScore } from './score';
+import { Spot } from './spot';
 import { Welcome } from './welcome';
 
 type Seen = (Item & { hidden: false }) | { id: string; name: string; level: Level; hidden: true };
@@ -23,7 +24,7 @@ type Req = { text?: string; itemId?: string };
 const shutBill = (b: SeenBill): SeenBill => (b.level === 'locked' ? { id: b.id, name: b.name, level: b.level, hidden: true } : b);
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default function App() { return <LangBox><Main /></LangBox>; }
+export default function App() { return <LangBox><Main /><Spot /></LangBox>; }
 function Main() {
   const { t, ready, pick, know } = useLang();
   const [s, setS] = useState<State | null>(null);
@@ -33,6 +34,7 @@ function Main() {
   const [addBill, setAddBill] = useState(false), [contact, setContact] = useState<Kind | null>(null);
   const [changing, setChanging] = useState(''), [sureItem, setSureItem] = useState('');
   const sound = useRef<HTMLAudioElement | null>(null);
+  const almirah = useLean<HTMLDivElement>(ready && !!s?.home);
   const [load] = useState(() => latest(() => api<State>('home'), setS, (e) => setErr(e.message)));
   useEffect(() => { load(); window.addEventListener(CHECK, load); return () => window.removeEventListener(CHECK, load); }, [load]);
   // The home remembers each person's language, so the screen follows it on every phone.
@@ -72,9 +74,9 @@ function Main() {
       <div className="left">
         {heard && ans && !mode && <p className="heard">{t('You said: {text}', { text: heard })}</p>}
         <h1 className={`say ${line.length > 60 ? 'long' : ''}`} aria-live="polite">{line}</h1>
-        <div className={`almirah ${spot && !mode ? 'open' : 'shut'}`}>
+        <div ref={almirah} className={`almirah ${spot && !mode ? 'open' : 'shut'}`} data-mode={mode} data-kind={mode ? '' : ans?.kind}>
           <div className="inside">{spot && <Photo id={spot.photo!} alt={t('{Place}, with {item} marked', { place: spot.name, item: item?.name ?? '' })}>{ans?.pin && <span className="pin" style={{ left: `${ans.pin.x}%`, top: `${ans.pin.y}%` }} />}<span className="date">{t('Photo from {date}', { date: spot.photoAt! })}</span></Photo>}</div>
-          <div className="door l" /><div className="door r" />
+          <div className="door l"><i /></div><div className="door r"><i /></div><i className="beam" /><i className="bolt" />{mode === 'listen' && <span className="waves" aria-hidden><i /><i /><i /></span>}
           <Mic big className="mic" label={t('Tap and ask, or say where you kept something')} busy={mode === 'think'} onAudio={spoke} onErr={setErr} onLive={(on) => { if (on) sound.current?.pause(); setMode(on ? 'listen' : ''); }} />
         </div>
         {err && <p className="err" role="alert">{t.msg(err)}</p>}
@@ -92,7 +94,7 @@ function Main() {
       </div>
       <div>
         <section><div className="head"><h2>{t('Places')}</h2>{!guest && <button className="btn" onClick={() => setAdding(true)}>{t('Add a photo')}</button>}</div>
-          {s.places.length ? <div className="places">{s.places.map((p) => <button className="place" key={p.id} onClick={() => (p.photoLocked || p.name === 'Locked place' ? setUnlock({}) : setPlaceId(p.id))}><span className="pic">{p.photo ? <img src={`/api/photo/${p.photo}`} alt="" loading="lazy" /> : p.photoLocked ? <LockIcon /> : null}</span>{up(t.word(p.name))}<small>{p.photo ? t('Photo from {date}', { date: p.photoAt! }) : t(p.photoLocked ? 'Photo is locked' : 'No photo')}</small></button>)}</div>
+          {s.places.length ? <div className="places">{s.places.map((p) => <button className="place" key={p.id} onClick={() => (p.photoLocked || p.name === 'Locked place' ? setUnlock({}) : setPlaceId(p.id))}><PlacePic key={p.photo} photo={p.photo} locked={p.photoLocked} />{up(t.word(p.name))}<small>{p.photo ? t('Photo from {date}', { date: p.photoAt! }) : t(p.photoLocked ? 'Photo is locked' : 'No photo')}</small></button>)}</div>
             : <p className="note">{t('Take a photo of an almirah or shelf, then tap where each thing is kept.')}</p>}</section>
         <Bills bills={s.bills} ai={s.ai} guest={guest} approved={s.me.approved} today={today} add={addBill} setAdd={setAddBill} load={load} unlock={() => setUnlock({})} />
         <Lent items={s.items.filter((i): i is Item & { hidden: false } => !i.hidden)} guest={guest} today={today} changing={changing} back={(id) => change({ id, do: 'back' })} load={load} />
