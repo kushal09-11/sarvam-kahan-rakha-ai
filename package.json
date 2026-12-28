@@ -1,0 +1,39 @@
+{
+  "name": "kahan-rakha",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/anek-bangla": "^6.0.0",
+    "@fontsource-variable/anek-devanagari": "^6.0.0",
+    "@fontsource-variable/anek-gujarati": "^6.0.0",
+    "@fontsource-variable/anek-gurmukhi": "^6.0.0",
+    "@fontsource-variable/anek-kannada": "^6.0.0",
+    "@fontsource-variable/anek-latin": "^6.0.1",
+    "@fontsource-variable/anek-malayalam": "^6.0.0",
+    "@fontsource-variable/anek-odia": "^6.0.0",
+    "@fontsource-variable/anek-tamil": "^6.0.0",
+    "@fontsource-variable/anek-telugu": "^6.0.0",
+    "next": "^15.5.31",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "5.9"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

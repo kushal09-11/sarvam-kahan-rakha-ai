@@ -1,0 +1,26 @@
+'use client';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { record, type Rec } from './client';
+export const LockIcon = () => <svg className="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" role="img" aria-label="Locked"><rect x="4" y="10" width="16" height="11" rx="1.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>;
+const MicIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="9" y="2.5" width="6" height="12" rx="3" /><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" /></svg>;
+/** One button: tap to talk, tap again to stop. */
+export function Mic({ onAudio, onErr, busy, className = 'btn', label = 'Speak', big, onLive }: { onAudio: (b: Blob) => void; onErr: (m: string) => void; busy?: boolean; className?: string; label?: string; big?: boolean; onLive?: (on: boolean) => void }) {
+  const [on, setOn] = useState(false); const rec = useRef<Rec | null>(null);
+  useEffect(() => () => rec.current?.stop(), []);
+  const go = async () => {
+    if (rec.current) return rec.current.stop();
+    try { rec.current = await record(); setOn(true); onLive?.(true); const b = await rec.current.done; rec.current = null; setOn(false); onLive?.(false); if (b.size) onAudio(b); }
+    catch (e) { rec.current = null; setOn(false); onLive?.(false); onErr((e as Error).message); }
+  };
+  return <button type="button" className={className} data-on={on} aria-pressed={on} disabled={busy} onClick={go} aria-label={on ? 'Stop recording' : label}>{big ? on ? <svg viewBox="0 0 24 24" aria-hidden><rect x="6" y="6" width="12" height="12" fill="currentColor" /></svg> : <MicIcon /> : on ? 'Stop' : label}</button>;
+}
+export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const d = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const x = d.current!; if (!x.open) x.showModal(); return () => x.close(); }, []);
+  return <dialog ref={d} aria-label={title} onCancel={(e) => { e.preventDefault(); close(); }}><div className="sheet"><div className="head"><h2>{title}</h2><button className="link" onClick={close}>Close</button></div>{children}</div></dialog>;
+}
+export function LevelPick({ value, set, noLock }: { value: string; set: (v: string) => void; noLock?: boolean }) {
+  return <fieldset><legend>Who can see it?</legend>{([['open', 'Everyone in the home, guests too'], ['family', 'Family only'], ['locked', 'Locked. Needs the safety word']] as const).map(([v, t]) =>
+    <label className="pick" key={v}><input type="radio" name="level" checked={value === v} disabled={v === 'locked' && noLock} onChange={() => set(v)} />{t}</label>)}{noLock && <p className="note">The owner has to approve this phone before it can lock things.</p>}</fieldset>;
+}
+export function Photo({ id, children, alt }: { id: string; children?: ReactNode; alt: string }) { return <span className="fit"><img src={`/api/photo/${id}`} alt={alt} />{children}</span>; }
