@@ -277,7 +277,11 @@ test('whenFrom and repeatFrom understand all 11 app languages and Indic digits',
 test('fixItemFromKnown catches model slips like Bengali scissors saved as knife', () => {
   assert.equal(fixItemFromKnown('knife', ['কাঁচি'], 'কাঁচি টেবিলের ওপর আছে', 'save'), 'scissors');
   assert.equal(fixItemFromKnown('knife', ['kainchi'], 'kainchi drawer mein hai', 'save'), 'scissors');
+  assert.equal(fixItemFromKnown('knife', [], 'আমি রাজুকে কাঁচি দিয়েছি', 'lend'), 'scissors');
+  assert.equal(fixItemFromKnown('blue pen', [], 'The blue pen is next to the medicines', 'save'), 'blue pen');
+  assert.equal(fixItemFromKnown('spare cash', [], 'Spare cash is behind the passport', 'save'), 'spare cash');
   assert.equal(fixItemFromKnown('insurance bill', ['insurance bill'], 'Insurance bill almirah mein hai', 'save'), 'insurance bill');
   assert.equal(fixItemFromKnown('torch', ['टॉर्च'], 'टॉर्च कहाँ है?', 'find'), 'torch');
   assert.equal(fixItemFromKnown('insurance premium', ['insurance premium'], 'Insurance premium 10 March', 'bill_save'), 'insurance premium');
+  assert.equal(findItems(['chashma'], [{ name: 'specs', names: [] as string[] }]).hit?.name, 'specs');
 });
