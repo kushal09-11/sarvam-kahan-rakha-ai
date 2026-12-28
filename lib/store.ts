@@ -6,8 +6,12 @@ const URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
 const DIR = path.join(process.cwd(), '.data');
 type Row = { id: string; code: string; version: number; data: any };
 
+// Supabase's newer sb_secret_ keys go in the apikey header only. The older service_role key needs both.
+const AUTH: Record<string, string> = KEY?.startsWith('sb_') ? { apikey: KEY } : { apikey: KEY ?? '', Authorization: `Bearer ${KEY}` };
+const TRIES = 20;
+
 async function sb(q: string, init: RequestInit = {}): Promise<any[]> {
-  const r = await fetch(`${URL_}/rest/v1/${q}`, { ...init, cache: 'no-store', headers: { apikey: KEY!, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...init.headers } });
+  const r = await fetch(`${URL_}/rest/v1/${q}`, { ...init, cache: 'no-store', headers: { ...AUTH, 'Content-Type': 'application/json', Prefer: 'return=representation', ...init.headers } });
   if (!r.ok) throw new Error(`database ${r.status}: ${(await r.text()).slice(0, 200)}`);
   return r.json();
 }
@@ -29,7 +33,9 @@ let queue: Promise<unknown> = Promise.resolve();
 /** Reads, changes and saves one row. Two phones saving together never overwrite each other. */
 async function change<T>(id: string, fn: (d: any) => T): Promise<T> {
   if (online()) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < TRIES; i++) {
+      // A random wait stops phones that clashed from clashing again in step.
+      if (i) await new Promise((r) => setTimeout(r, Math.random() * Math.min(100 * i, 400)));
       const row = await read(id); if (!row) throw new Error('not found');
       const out = fn(row.data);
       const done = await sb(`homes?id=eq.${encodeURIComponent(id)}&version=eq.${row.version}`, { method: 'PATCH', body: JSON.stringify({ data: row.data, version: row.version + 1 }) });
