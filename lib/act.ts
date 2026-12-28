@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Meaning } from './brain';
 import { canSee, stricter } from './lock';
-import { allNames, findItems } from './match';
-import { nice, todayIST } from './dates';
-import type { Access, Home, Item, Level, Member, Pin } from './types';
+import { allNames, findItems, flat } from './match';
+import { addDays, dayOf, isBillDate, nice, todayIST } from './dates';
+import type { Access, Bill, Home, Item, Level, Member, Pin } from './types';
 
 export type Answer = { kind: 'found' | 'saved' | 'locked' | 'choose' | 'none' | 'info'; text: string; itemId?: string; placeId?: string | null; pin?: Pin | null; choices?: { id: string; name: string }[]; hush?: boolean };
 export type Spot = { placeId?: string | null; pin?: Pin | null; level?: Level };
@@ -37,10 +37,68 @@ export function putItem(h: Home, me: Member, a: Access, v: { name: string; names
   return { kind: 'saved', itemId: it.id, placeId: it.placeId, pin: it.pin, hush: it.level === 'locked', text: `${exact ? 'Updated' : 'Saved'}. Look for the ${it.name} here: ${placeOf(h, it)}.` };
 }
 
+export const MAX_BILLS = 100;
+export const isPaid = (b: Bill) => !b.repeat && !!b.lastDone;
+/** Dates far ahead need the year, or a bill due in 15 months sounds like it is due in 3. */
+const billDay = (iso: string, today: string) => `${nice(iso)}${iso > addDays(today, 330) || iso < addDays(today, -330) ? ` ${iso.slice(0, 4)}` : ''}`;
+const repeatText = (b: Bill) => (b.repeat ? ` It repeats every ${b.repeat.every === 1 ? '' : `${b.repeat.every} `}${b.repeat.unit}${b.repeat.every === 1 ? '' : 's'}.` : '');
+const dueText = (b: Bill, today: string) => {
+  const late = Math.round((Date.parse(today) - Date.parse(b.due)) / 86_400_000);
+  if (late > 0) return `${cap(b.name)} is late by ${late} ${late === 1 ? 'day' : 'days'}. It was due on ${billDay(b.due, today)}.`;
+  return late === 0 ? `${cap(b.name)} is due today.` : `${cap(b.name)} is due on ${billDay(b.due, today)}.`;
+};
+/** The caller checks the lock first. Locked answers stay on the screen, like locked items. */
+export function tellBill(b: Bill, today = todayIST()): Answer {
+  const text = isPaid(b) ? `${cap(b.name)} was marked as done on ${billDay(b.lastDone!, today)}.` : dueText(b, today);
+  return { kind: 'found', itemId: b.id, hush: b.level === 'locked', text };
+}
+/** Words too general to pick a bill by, or "water bill" would answer for any bill. */
+const PLAIN = new Set(['bill', 'next bill', 'agla bill', 'recharge', 'payment', 'premium', 'बिल', 'रिचार्ज']);
+const noName = (s: string) => ['', 'bill', 'next bill', 'agla bill', 'बिल', 'अगला बिल'].includes(flat(s));
+
+function saveBill(h: Home, a: Access, m: Meaning): Answer {
+  if (a.role === 'guest') return { kind: 'none', text: 'Guests can look for things but not save them.' };
+  if (noName(m.item)) return { kind: 'none', text: 'Which bill is it? Say its name and date, like "Jio recharge 14 January ko khatam hoga".' };
+  const bills = h.bills ?? [], asked = allNames([m.item]);
+  const same = bills.filter((b) => allNames([b.name]).some((n) => asked.includes(n)));
+  const old = same.find((b) => canSee(b.level, a)) ?? same[0];
+  if (old && !canSee(old.level, a)) return { kind: 'locked', text: LOCKED, itemId: old.id };
+  if (!isBillDate(m.due)) return { kind: 'none', text: `When is the ${m.item} due? Say it in one sentence, like "${cap(m.item)} 14 January".` };
+  let b: Bill;
+  if (old) {
+    // Hearing only a new date keeps the old repeat. The same date again keeps the original day.
+    b = Object.assign(old, { repeat: m.repeat ?? old.repeat, lastDone: null, ...(m.due === old.due ? {} : { due: m.due, day: dayOf(m.due) }) });
+  } else {
+    if (bills.length >= MAX_BILLS) return { kind: 'none', text: `This home already has ${MAX_BILLS} bills. Delete one first.` };
+    b = { id: randomUUID(), name: m.item, due: m.due, repeat: m.repeat ?? null, level: 'family', lastDone: null, day: dayOf(m.due) };
+    h.bills = [...bills, b];
+  }
+  return { kind: 'saved', itemId: b.id, hush: b.level === 'locked', text: `${old ? 'Updated' : 'Saved'}. ${dueText(b, todayIST())}${repeatText(b)}` };
+}
+function whenBill(h: Home, a: Access, m: Meaning): Answer {
+  const seen = (h.bills ?? []).filter((b) => canSee(b.level, a));
+  if (noName(m.item)) {
+    const today = todayIST(), open = seen.filter((b) => !isPaid(b)).sort((x, y) => x.due.localeCompare(y.due));
+    const late = open.filter((b) => b.due < today), next = open.find((b) => b.due >= today);
+    const told = [late[0], next].filter((b): b is Bill => !!b);
+    if (!told.length) return { kind: 'none', text: 'There is no unpaid bill to show you. Save one like this: "Jio recharge 14 January ko khatam hoga".' };
+    const more = late.length > 1 ? ` ${late.length - 1} more ${late.length === 2 ? 'is' : 'are'} late too.` : '';
+    return { kind: 'found', itemId: told[0].id, hush: told.some((b) => b.level === 'locked'), text: told.map((b) => dueText(b, today) + (b === late[0] ? more : '')).join(' ') };
+  }
+  // Guests must not learn that private bills exist.
+  const pool = (a.role === 'guest' ? seen : h.bills ?? []).map((b) => ({ ...b, names: [] as string[] }));
+  let r = findItems([m.item], pool);
+  if (!r.hit && !r.maybe.length) r = findItems(m.names.filter((n) => !PLAIN.has(flat(n))), pool);
+  if (r.maybe.length) return { kind: 'choose', text: 'I know more than one. Which one do you mean?', choices: r.maybe.map((b) => ({ id: b.id, name: b.name })) };
+  if (!r.hit) return { kind: 'none', text: `Nobody has told me when the ${m.item} is due.` };
+  return canSee(r.hit.level, a) ? tellBill(r.hit) : { kind: 'locked', text: LOCKED, itemId: r.hit.id };
+}
+
 /** Everything that changes or reveals an item goes through here, after the access check. */
 export function act(h: Home, me: Member, a: Access, m: Meaning, spot: Spot = {}): Answer {
   // Bills come first: they may have no item, and an action not handled here would mark an item as missing.
-  if (m.action === 'bill_save' || m.action === 'bill_when') return { kind: 'info', text: 'Bills are coming soon.' };
+  if (m.action === 'bill_save') return saveBill(h, a, m);
+  if (m.action === 'bill_when') return whenBill(h, a, m);
   if (m.action === 'unknown' || !m.item) return { kind: 'none', text: 'I did not get that. Try "Where is the charger?" or "The charger is in the top drawer."' };
   if (m.action === 'save') {
     if (a.role === 'guest') return { kind: 'none', text: 'Guests can look for things but not save them.' };

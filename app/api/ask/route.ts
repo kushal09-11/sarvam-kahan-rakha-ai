@@ -1,4 +1,4 @@
-import { act, tell, type Answer } from '@/lib/act';
+import { act, tell, tellBill, type Answer } from '@/lib/act';
 import { refuse, understand } from '@/lib/brain';
 import { need, ok, pin, route, Say, str } from '@/lib/http';
 import { isLang } from '@/lib/langs';
@@ -10,9 +10,9 @@ export const POST = route(async (req) => {
   const w = await need(); const b = await req.json(); const lang: Lang = isLang(b.lang) ? b.lang : w.me.lang;
   let a: Answer;
   if (b.itemId) {
-    const i = w.home.items.find((x) => x.id === b.itemId);
+    const i = w.home.items.find((x) => x.id === b.itemId) ?? (w.home.bills ?? []).find((x) => x.id === b.itemId);
     if (!i || (w.me.role === 'guest' && !canSee(i.level, w.access))) throw new Say('That item is not here anymore.', 404);
-    a = canSee(i.level, w.access) ? tell(w.home, i) : { kind: 'locked', itemId: i.id, text: 'This is locked. Say or type the safety word.' };
+    a = canSee(i.level, w.access) ? ('due' in i ? tellBill(i) : tell(w.home, i)) : { kind: 'locked', itemId: i.id, text: 'This is locked. Say or type the safety word.' };
   } else {
     const text = str(b.text, 400); if (!text) throw new Say('Say or type something first.');
     const no = refuse(text);

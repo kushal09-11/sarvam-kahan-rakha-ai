@@ -1,5 +1,5 @@
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { Access, Fails, Home, Item, Level, Place } from './types';
+import type { Access, Bill, Fails, Home, Item, Level, Place } from './types';
 
 export const MAX_TRIES = 5;
 export const LOCK_MS = 15 * 60_000;
@@ -50,11 +50,17 @@ export function photoLevel(place: Place, items: Item[]): Level {
 }
 /** The only shape that leaves the server. Locked details are removed here, not hidden in the browser. */
 export type SeenItem = (Item & { hidden: false }) | { id: string; name: string; level: Level; hidden: true };
+export type SeenBill = (Bill & { hidden: false }) | { id: string; name: string; level: Level; hidden: true };
 export function viewFor(home: Home, a: Access) {
   const items = home.items.flatMap((i): SeenItem[] => {
     if (canSee(i.level, a)) return [{ ...i, hidden: false as const }];
     if (a.role === 'guest') return [];
     return [{ id: i.id, name: i.name, level: i.level, hidden: true as const }];
+  });
+  const bills = (home.bills ?? []).flatMap((b): SeenBill[] => {
+    if (canSee(b.level, a)) return [{ ...b, hidden: false as const }];
+    if (a.role === 'guest') return [];
+    return [{ id: b.id, name: b.name, level: b.level, hidden: true as const }];
   });
   const places = home.places.flatMap((p) => {
     if (!canSee(p.level, a)) return a.role === 'guest' ? [] : [{ id: p.id, name: 'Locked place', level: p.level, photo: null, photoAt: null, photoLocked: true, noAi: true }];
@@ -62,5 +68,5 @@ export function viewFor(home: Home, a: Access) {
     const ok = canSee(lvl, a);
     return [{ id: p.id, name: p.name, level: p.level, photo: ok ? p.photoId : null, photoAt: ok ? p.photoAt : null, photoLocked: !!p.photoId && !ok, noAi: lvl === 'locked' }];
   });
-  return { items, places };
+  return { items, bills, places };
 }
