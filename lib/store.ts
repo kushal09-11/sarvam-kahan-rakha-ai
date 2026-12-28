@@ -46,7 +46,9 @@ async function change<T>(id: string, fn: (d: any) => T): Promise<T> {
   const run = queue.then(async () => {
     const row = await read(id); if (!row) throw new Error('not found');
     const out = fn(row.data); row.version++;
-    await fs.writeFile(file(id) + '.tmp', JSON.stringify(row)); await fs.rename(file(id) + '.tmp', file(id));
+    await fs.writeFile(file(id) + '.tmp', JSON.stringify(row));
+    // Windows refuses the rename while another request is reading the file, so wait a moment and try again.
+    for (let i = 0; ; i++) try { await fs.rename(file(id) + '.tmp', file(id)); break; } catch (e) { if (i === 20) throw e; await new Promise((r) => setTimeout(r, 15)); }
     return out;
   });
   queue = run.catch(() => {});

@@ -2,6 +2,7 @@ import { putItem } from '@/lib/act';
 import { refuse } from '@/lib/brain';
 import { level, need, ok, pin, route, Say, str } from '@/lib/http';
 import { canSee, photoLevel } from '@/lib/lock';
+import { inLanguage } from '@/lib/local';
 import { updateHome } from '@/lib/store';
 /** Typed saves. Nothing here is sent to any AI, so locked things can be named privately. */
 export const POST = route(async (req) => {
@@ -15,7 +16,7 @@ export const POST = route(async (req) => {
   if (lvl === 'locked' && !w.access.approved) throw new Say('The owner has to approve this phone before it can lock things.', 403);
   const a = await updateHome(w.home.id, (h) => { if (h.items.length >= 500) throw new Say('This home already has 500 items.'); return putItem(h, w.me, w.access, { name, names: [], placeText, placeId: place?.id, pin: pin(b.pin), level: lvl }); });
   if (a.kind === 'locked') throw new Say('An item with this name is already locked. Unlock it to change it.', 403);
-  return ok(a);
+  return ok({ ...a, text: (await inLanguage(a, w.me.lang, w.home, false)).text });
 });
 /** "Not here anymore", move the pin, mark returned, or delete. */
 export const PATCH = route(async (req) => {

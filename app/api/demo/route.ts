@@ -3,13 +3,16 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { ok, route } from '@/lib/http';
 import { addDays, dayOf, todayIST } from '@/lib/dates';
+import { isLang } from '@/lib/langs';
 import { newHome } from '@/lib/make';
 import { signIn } from '@/lib/session';
 import { createHome, putPhoto } from '@/lib/store';
 import type { Bill, Item, Level } from '@/lib/types';
 /** Every visitor gets a private copy, so judges cannot disturb each other. */
-export const POST = route(async () => {
-  const h = newHome({ name: 'Sharma home', owner: 'You', lang: 'hi-IN', pin: '1234', word: 'neela hathi', code6: '246810', demo: true });
+export const POST = route(async (req) => {
+  // The first screen sends its language. Older callers send nothing.
+  const { lang } = await req.json().catch(() => ({}));
+  const h = newHome({ name: 'Sharma home', owner: 'You', lang: isLang(lang) ? lang : 'hi-IN', pin: '1234', word: 'neela hathi', code6: '246810', demo: true });
   const t = todayIST(); const ids: Record<string, string> = {};
   for (const [k, name, level] of [['almirah', 'Bedroom almirah', 'locked'], ['shelf', 'Kitchen shelf', 'open']] as [string, string, Level][]) {
     ids[k] = randomUUID(); h.places.push({ id: ids[k], name, level, photoId: randomUUID(), photoAt: addDays(t, -3) });

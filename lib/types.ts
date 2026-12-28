@@ -22,6 +22,8 @@ export type Home = {
   alerts: { at: string; text: string }[]; unlockFails: Fails; joinFails: Fails;
   /** Homes saved earlier don't have these. Read them as home.bills ?? [] and home.contacts ?? []. */
   bills?: Bill[]; contacts?: Contact[];
+  /** Remembered translations of saved names, by language. Never holds a locked name. */
+  words?: Partial<Record<Lang, Record<string, string>>>;
 };
 /** What the current phone is allowed to do. */
 export type Access = { role: Role; approved: boolean; unlocked: boolean };
