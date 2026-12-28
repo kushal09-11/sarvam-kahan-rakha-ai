@@ -36,10 +36,18 @@ export async function ask<T>(o: { model: 'sarvam-105b' | 'gemma4'; system: strin
   }), 40_000);
   try { return JSON.parse(r.choices[0].message.content) as T; } catch { throw new SarvamError('Sarvam gave an unclear answer. Try again.'); }
 }
+/** Clarifies English words that formal translation can misread (e.g. fire torch, practice drill). */
+export function clarifyForTranslate(text: string): string {
+  return text
+    .replace(/^Look for the /i, 'Find the ')
+    .replace(/\bhas the ([^.,]+)/i, 'has borrowed the $1')
+    .replace(/\btorch\b/gi, 'flashlight')
+    .replace(/\bdrill\b(?!\s+machine\b)/gi, 'drill machine');
+}
 /** Sarvam Translate: English answer to the listener's language. */
 export async function translate(text: string, to: Lang): Promise<string> {
   if (to === 'en-IN') return text;
-  const r = await call('/translate', json({ input: text, source_language_code: 'en-IN', target_language_code: to, model: 'sarvam-translate:v1' }));
+  const r = await call('/translate', json({ input: clarifyForTranslate(text), source_language_code: 'en-IN', target_language_code: to, model: 'sarvam-translate:v1' }));
   return r.translated_text || text;
 }
 /** Bulbul: text to speech, returned as base64 MP3. */
