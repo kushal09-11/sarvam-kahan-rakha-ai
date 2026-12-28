@@ -3,7 +3,7 @@ import type { Meaning } from './brain';
 import { DICTS } from './i18n';
 import { canSee, stricter } from './lock';
 import { allNames, findItems, flat } from './match';
-import { dayOf, isBillDate, todayIST } from './dates';
+import { addDays, dayOf, isBillDate, todayIST } from './dates';
 import { english, type Line } from './text';
 import type { Access, Bill, Home, Item, Level, Loan, Member, Pin } from './types';
 
@@ -70,6 +70,8 @@ const otherNames = (name: string) => SAME.find((all) => all.some((x) => flat(x) 
 const PLAIN = new Set(['bill', 'next bill', 'agla bill', 'recharge', 'payment', 'premium', 'बिल', 'रिचार्ज']);
 const noName = (s: string) => ['', 'bill', 'next bill', 'agla bill', 'बिल', 'अगला बिल'].includes(flat(s));
 
+/** "Har mahine 31" said in February is due on the 28th, but the bill still belongs to the 31st. A spoken day counts only when the month was too short for it. */
+const billDay = (m: Meaning, due: string) => (m.day && m.day > dayOf(due) && addDays(due, 1).endsWith('-01') ? m.day : dayOf(due));
 function saveBill(h: Home, a: Access, m: Meaning): Answer {
   if (a.role === 'guest') return answer('none', [['Guests can look for things but not save them.']]);
   if (noName(m.item)) return answer('none', [['Which bill is it? Say its name and date, like "Jio recharge 14 January ko khatam hoga".']]);
@@ -78,13 +80,13 @@ function saveBill(h: Home, a: Access, m: Meaning): Answer {
   const old = same.find((b) => canSee(b.level, a)) ?? same[0];
   if (old && !canSee(old.level, a)) return locked(old.id);
   if (!isBillDate(m.due)) return answer('none', [['When is the {bill} due? Say it in one sentence, like "{Bill} 14 January".', { bill: m.item }]]);
-  let b: Bill;
+  const day = billDay(m, m.due); let b: Bill;
   if (old) {
     // Hearing only a new date keeps the old repeat. The same date again keeps the original day.
-    b = Object.assign(old, { repeat: m.repeat ?? old.repeat, lastDone: null, ...(m.due === old.due ? {} : { due: m.due, day: dayOf(m.due) }) });
+    b = Object.assign(old, { repeat: m.repeat ?? old.repeat, lastDone: null, ...(m.due === old.due && day === dayOf(m.due) ? {} : { due: m.due, day }) });
   } else {
     if (bills.length >= MAX_BILLS) return answer('none', [['This home already has {n} bills. Delete one first.', { n: MAX_BILLS }]]);
-    b = { id: randomUUID(), name: m.item, due: m.due, repeat: m.repeat ?? null, level: 'family', lastDone: null, day: dayOf(m.due) };
+    b = { id: randomUUID(), name: m.item, due: m.due, repeat: m.repeat ?? null, level: 'family', lastDone: null, day };
     h.bills = [...bills, b];
   }
   return answer('saved', [[old ? 'Updated.' : 'Saved.'], dueText(b, todayIST()), ...repeatText(b)], { itemId: b.id, hush: b.level === 'locked' });

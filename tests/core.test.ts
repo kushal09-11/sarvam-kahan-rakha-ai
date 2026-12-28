@@ -14,7 +14,7 @@ import { findItems } from '../lib/match';
 import { limits, send, Stuck, stuckText } from '../lib/patient';
 import { isPhone, telLink } from '../lib/phone';
 import { score } from '../lib/score';
-import type { Access, Bill } from '../lib/types';
+import type { Access, Bill, Home } from '../lib/types';
 
 const home = () => newHome({ name: 'Test', owner: 'Papa', lang: 'hi-IN', pin: '1234', word: 'neela hathi', code6: '246810' });
 const shut: Access = { role: 'family', approved: true, unlocked: false }, open: Access = { ...shut, unlocked: true };
@@ -151,6 +151,13 @@ test('saving a bill by voice asks for what is missing and updates the same bill'
   h.bills![0].lastDone = NOW; save('jio recharge', { due: '2027-02-14' });
   assert.equal(h.bills!.length, 1); assert.deepEqual({ ...h.bills![0], id: '' }, { id: '', name: 'Jio recharge', due: '2027-02-14', repeat: { every: 28, unit: 'day' }, level: 'family', lastDone: null, day: 14 });
   h.bills = Array.from({ length: 100 }, (_, i) => bill(`b${i}`, 1)); assert.match(save('new one', { due: '2027-02-14' }).text, /already has 100/); assert.equal(h.bills.length, 100);
+});
+test('a bill said for the 31st goes back to the 31st after a short month', () => {
+  const month = { every: 1, unit: 'month' as const }, save = (h: Home, more: Partial<Meaning>) => act(h, h.members[0], shut, said('bill_save', 'house rent', { repeat: month, ...more })), day = (h: Home) => h.bills![0].day;
+  const h = home(); save(h, { due: '2027-02-28', day: 31 }); assert.equal(day(h), 31); assert.equal(nextDue(h.bills![0], '2027-02-28'), '2027-03-31');
+  save(h, { due: '2027-02-28' }); assert.equal(day(h), 31, 'the same date again keeps the 31st');
+  const later = home(); save(later, { due: '2027-02-28' }); assert.equal(day(later), 28); save(later, { due: '2027-02-28', day: 31 }); assert.equal(day(later), 31, 'said again with the 31st');
+  const odd = home(); save(odd, { due: '2027-01-14', day: 31 }); assert.equal(day(odd), 14, 'a day that does not fit the date is ignored');
 });
 test('a calendar file is all day, reminds the day before and keeps lines short', () => {
   const out = billCalendar({ id: 'x', name: 'बिजली का बिल, '.repeat(4) + 'a;b\nEND:VEVENT', due: '2026-12-31' }, new Date('2026-12-28T06:00:00.000Z')), lines = out.split('\r\n');

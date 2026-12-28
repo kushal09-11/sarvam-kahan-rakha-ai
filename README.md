@@ -77,7 +77,7 @@ Never commit `.env.local`. It is already in `.gitignore`.
 
 ## Tests
 
-`npm test` runs 45 tests of the locks, photo cleaning, matching, dates, bills, languages, Ghar Score and refusals. They need no key.
+`npm test` runs 49 tests of the locks, photo cleaning, matching, dates, bills, languages, Ghar Score and refusals. They need no key.
 
 Checked on the live link on 28 December 2026:
 
