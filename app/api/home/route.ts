@@ -9,7 +9,7 @@ import { createHome, updateHome } from '@/lib/store';
 export const GET = route(async () => {
   const w = await who(); if (!w) return ok({ home: null });
   const { home: h, me, access, until } = w, owner = me.role === 'owner';
-  return ok({ ai: hasKey(), home: { name: h.name, code: owner ? h.code : null, demo: h.demo }, me, until, ...viewFor(h, access),
+  return ok({ ai: hasKey(), home: { name: h.name, code: owner ? h.code : null, demo: h.demo }, me, until, ...viewFor(h, access), contacts: me.role === 'guest' ? [] : h.contacts ?? [],
     members: owner ? h.members : [], alerts: owner ? h.alerts : [] });
 });
 export const POST = route(async (req) => {

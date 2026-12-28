@@ -17,21 +17,21 @@ function when(b: Bill, today: string) {
   return late > 0 ? `Late by ${late} ${late === 1 ? 'day' : 'days'}` : late === 0 ? 'Due today' : `Due ${date(b.due, today)}`;
 }
 
-export function Bills({ bills, guest, approved, today, load, unlock }: { bills: SeenBill[]; guest: boolean; approved: boolean; today: string; load: () => Promise<void>; unlock: () => void }) {
+export function Bills({ bills, guest, approved, today, add, setAdd, load, unlock }: { bills: SeenBill[]; guest: boolean; approved: boolean; add: boolean; setAdd: (on: boolean) => void; today: string; load: () => Promise<void>; unlock: () => void }) {
   const [sheet, setSheet] = useState<string | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState('');
   // Late bills have the oldest dates, so sorting by date puts them first. A one-time bill that is done leaves the list.
   const open = bills.filter((b): b is Open => !b.hidden && !(b.lastDone && !b.repeat)).sort((a, b) => a.due.localeCompare(b.due));
   const shut = bills.filter((b) => b.hidden), editing = open.find((b) => b.id === sheet);
   const done = async (id: string) => { setBusy(id); setErr(''); try { await api('bills', 'PATCH', { id, do: 'done' }); await load(); } catch (e) { setErr((e as Error).message); } setBusy(''); };
   const text = (b: Open) => <><b>{up(b.name)}</b><small className={b.due < today ? 'late' : ''}>{when(b, today)}{b.repeat && `, ${every(b.repeat)}`}</small></>;
-  return <section><div className="head"><h2>Kab hai?</h2>{!guest && <button className="btn" onClick={() => setSheet('new')}>Add a bill</button>}</div>
+  return <section><div className="head"><h2>Kab hai?</h2>{!guest && <button className="btn" onClick={() => setAdd(true)}>Add a bill</button>}</div>
     {err && <p className="err" role="alert">{err}</p>}
     {open.length + shut.length > 0 ? <ul className="list">
       {open.map((b) => <li key={b.id}>{guest ? <span className="grow">{text(b)}</span> : <button className="itembtn" onClick={() => setSheet(b.id)}>{text(b)}</button>}{b.level === 'locked' && <LockIcon />}
         {!guest && (b.lastDone === today ? <span className="note">Done today</span> : <button className="btn" aria-label={`Done: ${b.name}`} disabled={!!busy} onClick={() => done(b.id)}>{busy === b.id ? 'Saving…' : 'Done'}</button>)}</li>)}
       {shut.map((b) => <li key={b.id}><button className="itembtn" onClick={unlock}><b>{up(b.name)}</b><small>Locked</small></button><LockIcon /></li>)}</ul>
       : <p className="note">{guest ? 'No bills to show.' : 'No bills yet. Say “Jio recharge 14 January ko khatam hoga”.'}</p>}
-    {sheet === 'new' && <BillSheet approved={approved} today={today} close={() => setSheet(null)} load={load} />}
+    {add && <BillSheet approved={approved} today={today} close={() => setAdd(false)} load={load} />}
     {/* When the bill locks again it is no longer in the open list, so its sheet closes too. */}
     {editing && <BillSheet key={editing.id} bill={editing} approved={approved} today={today} close={() => setSheet(null)} load={load} />}
   </section>;
