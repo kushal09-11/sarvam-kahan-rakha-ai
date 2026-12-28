@@ -14,7 +14,7 @@ export const POST = route(async (req) => {
     if (pin) {
       if (isBlocked(h.joinFails)) return { wait: true };
       const good = matches(pin, h.pinHash); h.joinFails = noteTry(h.joinFails, good);
-      if (!good) { if (isBlocked(h.joinFails)) alertOwner(h, `Someone calling themselves ${name} entered the wrong family PIN 5 times.`); return { bad: true }; }
+      if (!good) { if (isBlocked(h.joinFails)) { alertOwner(h, `Someone calling themselves ${name} entered the wrong family PIN 5 times.`); return { wait: true }; } return { bad: true }; }
     }
     if (h.members.length >= 25) return { full: true };
     const m = { id: randomUUID(), name, lang: isLang(b.lang) ? b.lang : 'hi-IN' as const, role: pin ? 'family' as const : 'guest' as const, approved: false };

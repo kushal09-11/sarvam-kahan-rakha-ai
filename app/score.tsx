@@ -31,8 +31,8 @@ function ThingSheet({ thing, approved, close, load }: { thing: Thing; approved: 
   const [level, setLevel] = useState<string>(thing === 'medicines' ? 'open' : approved ? 'locked' : 'family'), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); setErr(''); try { await api('items', 'POST', { name, where, level }); await load(); close(); } catch (e) { setErr((e as Error).message); setBusy(false); } };
   return <Sheet title={thing === 'paper' ? t('Save an ID paper') : up(t.word(name))} close={close}><form className="sheetform" onSubmit={(e) => { e.preventDefault(); save(); }}>
-    {thing === 'paper' && <div className="acts"><label>{t('Which paper?')}<select style={{ width: '100%' }} value={name} onChange={(e) => setName(e.target.value)}>{PAPERS.map((p) => <option key={p} value={p}>{up(t.word(p))}</option>)}</select></label></div>}
-    <label>{t('Where is it kept?')}<input value={where} onChange={(e) => setWhere(e.target.value)} placeholder={t('Blue file, top shelf')} maxLength={120} /></label>
+    {thing === 'paper' && <div className="acts"><label>{t('Which paper?')}<select name="item" style={{ width: '100%' }} value={name} onChange={(e) => setName(e.target.value)}>{PAPERS.map((p) => <option key={p} value={p}>{up(t.word(p))}</option>)}</select></label></div>}
+    <label>{t('Where is it kept?')}<input name="spot" autoComplete="off" value={where} onChange={(e) => setWhere(e.target.value)} placeholder={t('Blue file, top shelf')} maxLength={120} /></label>
     <div className="acts"><LevelPick value={level} set={setLevel} noLock={!approved} /></div>
     {err && <p className="err" role="alert">{t.msg(err)}</p>}<button className="btn main" disabled={busy || !where.trim()}>{t('Save')}</button></form>
     <p className="note">{t('Save where it is kept, not its number. If you lock it, it is never sent to AI.')}</p></Sheet>;

@@ -72,12 +72,12 @@ function BillSheet({ bill, ai, approved, today, close, load }: { bill?: Open; ai
       <p className="note">{t('Cover account numbers first. The photo is sent to Sarvam to be read, and it isn’t saved.')}</p></>)}
     {note && <p role="status"><b>{t(note)}</b></p>}
     <form className="sheetform" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Jio recharge')} maxLength={60} required /></label>
-      <div className="acts"><label>{t('Due date')}<input type="date" value={due} min="2000-01-01" max="2099-12-31" onChange={(e) => setDue(e.target.value)} required /></label></div>
-      <label>{t('Repeats')}<select style={{ width: '100%' }} value={choice} onChange={(e) => setChoice(e.target.value)}>
+      <label>{t('Name')}<input name="bill" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Jio recharge')} maxLength={60} required /></label>
+      <div className="acts"><label>{t('Due date')}<input name="due" type="date" value={due} min="2000-01-01" max="2099-12-31" onChange={(e) => setDue(e.target.value)} required /></label></div>
+      <label>{t('Repeats')}<select name="repeat" style={{ width: '100%' }} value={choice} onChange={(e) => setChoice(e.target.value)}>
         {bill?.repeat && choiceOf(bill.repeat) === 'keep' && <option value="keep">{up(every(bill.repeat, t))}</option>}
         {CHOICES.map(([k, x]) => <option key={k} value={k}>{t(x)}</option>)}<option value="own">{t('My own number of days')}</option></select></label>
-      {choice === 'own' && <div className="acts"><label>{t('Number of days')}<input type="number" inputMode="numeric" min={1} max={365} step={1} value={days} onChange={(e) => setDays(e.target.value)} required /></label></div>}
+      {choice === 'own' && <div className="acts"><label>{t('Number of days')}<input name="days" type="number" inputMode="numeric" min={1} max={365} step={1} value={days} onChange={(e) => setDays(e.target.value)} required /></label></div>}
       <div className="acts"><LevelPick value={level} set={setLevel} noLock={!approved} /></div>
       {err && <p className="err" role="alert">{t.msg(err)}</p>}
       <button className="btn main" disabled={busy || reading || !name.trim() || !due}>{t(bill ? 'Save changes' : 'Save bill')}</button></form>

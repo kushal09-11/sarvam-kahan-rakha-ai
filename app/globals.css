@@ -34,10 +34,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .fit{position:relative;display:block;width:fit-content;height:100%;max-width:100%;margin:auto}.fit img{display:block;max-width:100%;max-height:100%;height:100%;width:auto}
 .pin{position:absolute;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;border:4px solid var(--brass);box-shadow:0 0 0 3px #0007,0 0 26px 9px #ffd45fb8;pointer-events:none;animation:glow 1.5s ease-in-out 3}
 @keyframes glow{50%{transform:scale(1.18)}}
-.dot{position:absolute;transform:translate(-50%,-50%);background:var(--ink);color:#fff;border:2px solid var(--brass);border-radius:4px;padding:2px 8px;font-size:15px;line-height:1.25;pointer-events:none;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{position:absolute;background:var(--ink);color:#fff;border:2px solid var(--brass);border-radius:4px;padding:2px 8px;font-size:15px;line-height:1.25;pointer-events:none;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .date{position:absolute;left:8px;top:8px;background:#17302ae0;color:#fff;padding:3px 9px;border-radius:3px;font-size:15px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>input{flex:1;min-width:0}
 .btn,input,select{min-height:48px;border-radius:4px;border:1.5px solid var(--line);background:var(--paper);padding:8px 14px}
+select{appearance:none;padding-right:36px;text-overflow:ellipsis;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2317302A' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 14px center/12px 8px}
 input{width:100%}input:focus{border-color:var(--ink)}
 .btn{font-weight:600;border-color:var(--steel-d)}.btn.main{background:var(--ink);border-color:var(--ink);color:#fff}.btn.warn{color:var(--red);border-color:var(--red)}.btn:disabled{opacity:.55}
 .link{background:none;border:0;padding:10px 4px;text-decoration:underline;text-underline-offset:3px;min-height:44px}
@@ -59,7 +60,8 @@ dialog{border:0;padding:0;background:var(--wall);color:inherit;width:min(560px,1
 label{display:block;font-weight:600}label input,label select{margin-top:4px;font-weight:400}
 label small{font-weight:400;color:var(--soft)}fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bottom:6px}
 .pick{display:flex;gap:10px;align-items:flex-start;padding:9px 0;font-weight:400}.pick input{width:22px;min-height:22px;margin:2px 0 0;flex:none;accent-color:var(--ink)}
-.tap{position:relative;border:0;padding:0;display:block;width:100%;background:#2C3F38;cursor:crosshair}.tap img{display:block;width:100%}
+/* Until the photo arrives the box keeps its shape, so nothing lands on the text below. */
+.tap{position:relative;border:0;padding:0;display:block;width:100%;overflow:hidden;background:#2C3F38;color:#fff;cursor:crosshair}.tap[data-ready=false]{aspect-ratio:4/5}.tap img{display:block;width:100%}
 .file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.file{display:inline-flex;align-items:center;cursor:pointer}.file:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 .hello{display:grid;gap:26px}@media(min-width:860px){.hello{grid-template-columns:1fr 400px;gap:64px;align-items:center;min-height:80vh}}
 .hello h1{font-size:clamp(40px,8.5vw,68px);line-height:1;font-weight:750;font-stretch:80%;letter-spacing:-.01em;margin-bottom:16px;text-wrap:balance}.hello p{font-size:20px;max-width:32ch;margin-bottom:22px}
