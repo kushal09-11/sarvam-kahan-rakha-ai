@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act, putItem } from '../lib/act';
-import { refuse, simple } from '../lib/brain';
-import { addDays, dueFrom, isDate } from '../lib/dates';
+import { refuse, simple, type Meaning } from '../lib/brain';
+import { addDays, dueFrom, isBillDate, isDate, nextDue, todayIST } from '../lib/dates';
 import { cleanJpeg } from '../lib/jpeg';
 import { checkSecret, isBlocked, noteTry, photoLevel, soundKey, viewFor, weakWord } from '../lib/lock';
 import { newHome } from '../lib/make';
 import { findItems } from '../lib/match';
-import type { Access } from '../lib/types';
+import type { Access, Bill } from '../lib/types';
 
 const home = () => newHome({ name: 'Test', owner: 'Papa', lang: 'hi-IN', pin: '1234', word: 'neela hathi', code6: '246810' });
 const shut: Access = { role: 'family', approved: true, unlocked: false }, open: Access = { ...shut, unlocked: true };
@@ -75,11 +75,73 @@ test('not here anymore, moving, lending and returning', () => {
   go('charger Raju ko diya'); assert.match(go('charger kahan hai').text, /Raju has the charger/); go('charger wapas aa gaya'); assert.equal(h.items[1].loan, null);
 });
 test('bill actions leave every item unchanged', () => {
-  const h = filled(), before = JSON.stringify(h);
+  const h = filled(), before = JSON.stringify(h.items);
   for (const action of ['bill_save', 'bill_when'] as const) for (const item of ['', 'charger', 'passport']) for (const a of [shut, open, guest]) {
-    const r = act(h, h.members[0], a, { action, item, names: [], place: '', person: '', due: '2027-01-14', repeat: { every: 28, unit: 'day' } });
-    assert.equal(r.text, 'Bills are coming soon.'); assert.equal(JSON.stringify(h), before, `${action} ${item}`);
+    act(h, h.members[0], a, { action, item, names: [], place: '', person: '', due: '2027-01-14', repeat: { every: 28, unit: 'day' } });
+    assert.equal(JSON.stringify(h.items), before, `${action} ${item}`);
   }
+});
+const NOW = todayIST();
+const bill = (name: string, inDays: number, more: Partial<Bill> = {}): Bill => ({ id: name, name, due: addDays(NOW, inDays), repeat: null, level: 'family', lastDone: null, ...more });
+const withBills = (...bills: Bill[]) => { const h = home(); h.bills = bills; return h; };
+const said = (action: 'bill_save' | 'bill_when', item = '', more: Partial<Meaning> = {}): Meaning => ({ action, item, names: [], place: '', person: '', due: null, repeat: null, ...more });
+test('the next bill date keeps its original day and is never in the past', () => {
+  const month = { every: 1, unit: 'month' } as const, year = { every: 1, unit: 'year' } as const, days = (every: number) => ({ every, unit: 'day' as const });
+  const feb = nextDue({ due: '2027-01-31', repeat: month, day: 31 }, '2027-01-31'); assert.equal(feb, '2027-02-28');
+  assert.equal(nextDue({ due: feb, repeat: month, day: 31 }, '2027-02-28'), '2027-03-31', 'back to the 31st');
+  assert.equal(nextDue({ due: '2028-02-29', repeat: year, day: 29 }, '2028-02-29'), '2029-02-28');
+  assert.equal(nextDue({ due: '2031-02-28', repeat: year, day: 29 }, '2031-02-28'), '2032-02-29', 'back to the 29th in a leap year');
+  assert.equal(nextDue({ due: '2027-01-14', repeat: days(28) }, '2027-01-14'), '2027-02-11');
+  assert.equal(nextDue({ due: '2027-01-14', repeat: days(84) }, '2027-01-14'), '2027-04-08');
+  assert.equal(nextDue({ due: '2027-01-14', repeat: days(28) }, '2027-01-02'), '2027-02-11', 'paid early still moves one step');
+  assert.equal(nextDue({ due: '2027-01-10', repeat: month, day: 10 }, '2027-04-05'), '2027-04-10', 'three months late');
+  assert.equal(nextDue({ due: '2027-01-01', repeat: days(28) }, '2027-03-26'), '2027-03-26', 'three periods late, next is today');
+  assert.equal(nextDue({ due: '2026-12-31', repeat: { every: 3, unit: 'month' }, day: 31 }, '2026-12-31'), '2027-03-31');
+  assert.equal(nextDue({ due: '2027-01-14', repeat: null }, '2027-02-01'), '2027-01-14');
+  assert.ok(!isBillDate('9999-01-01') && !isBillDate('2027-02-30') && isBillDate('2027-02-28'));
+});
+test('a locked bill never shows its date while shut, and guests never learn of private bills', () => {
+  const h = withBills(bill('insurance premium', 40, { level: 'locked' }), bill('rent', 3), bill('newspaper', 5, { level: 'open' })), due = h.bills![0].due;
+  assert.deepEqual(viewFor(h, shut).bills[0], { id: 'insurance premium', name: 'insurance premium', level: 'locked', hidden: true });
+  assert.ok(JSON.stringify(viewFor(h, open).bills).includes(due));
+  assert.deepEqual(viewFor(h, guest).bills.map((b) => b.name), ['newspaper']);
+  const me = h.members[0], ask = (a: Access, item: string, more = {}) => act(h, me, a, said('bill_when', item, more));
+  const no = ask(shut, 'insurance premium'); assert.equal(no.kind, 'locked'); assert.ok(!/\d/.test(no.text));
+  const yes = ask(open, 'insurance premium'); assert.equal(yes.kind, 'found'); assert.equal(yes.hush, true);
+  assert.equal(ask(guest, 'insurance premium').kind, 'none');
+  assert.match(ask(guest, 'rent').text, /Nobody has told me/); assert.match(ask(guest, '').text, /Newspaper/);
+  const before = JSON.stringify(h.bills);
+  for (const [a, kind] of [[shut, 'locked'], [guest, 'none']] as const) assert.equal(act(h, me, a, said('bill_save', 'insurance premium', { due: '2027-05-05' })).kind, kind);
+  assert.equal(JSON.stringify(h.bills), before);
+});
+test('the next unpaid bill skips paid and hidden ones, and says when one is late', () => {
+  const h = withBills(bill('premium', 1, { level: 'locked' }), bill('tax', 2, { lastDone: NOW }), bill('gas bill', 6), bill('rent', 4)), me = h.members[0];
+  const next = (a: Access) => act(h, me, a, said('bill_when'));
+  assert.match(next(shut).text, /^Rent is due on/); assert.ok(!next(shut).hush); assert.match(next(open).text, /^Premium is due/); assert.equal(next(open).hush, true);
+  h.bills!.push(bill('water bill', -3)); assert.match(next(shut).text, /^Water bill is late by 3 days\..* Rent is due on/);
+  h.bills!.push(bill('school fee', -1)); assert.match(next(shut).text, /1 more is late too/);
+  assert.match(act(h, me, shut, said('bill_when', 'tax')).text, /marked as done/);
+  assert.match(act(withBills(bill('gas', 0)), me, shut, said('bill_when')).text, /due today/);
+});
+test('asking for a bill never answers with a different one', () => {
+  const h = withBills(bill('electricity bill', 4), bill('Jio recharge', 5), bill('Airtel recharge', 6)), me = h.members[0];
+  const ask = (item: string, names: string[] = []) => act(h, me, shut, said('bill_when', item, { names }));
+  assert.match(ask('water bill', ['paani ka bill', 'bill']).text, /Nobody has told me/);
+  assert.match(ask('power bill', ['electricity bill']).text, /^Electricity bill/);
+  const two = ask('recharge'); assert.equal(two.kind, 'choose'); assert.equal(two.choices!.length, 2);
+});
+test('saving a bill by voice asks for what is missing and updates the same bill', () => {
+  const h = home(), me = h.members[0], save = (item: string, more: Partial<Meaning> = {}) => act(h, me, shut, said('bill_save', item, more));
+  assert.match(save('', { due: '2027-01-14' }).text, /Which bill/); assert.match(save('Jio recharge').text, /When is the Jio recharge due/); assert.equal(h.bills, undefined);
+  const a = save('Jio recharge', { due: '2027-01-31', repeat: { every: 28, unit: 'day' } }); assert.equal(a.kind, 'saved'); assert.match(a.text, /every 28 days/);
+  h.bills![0].lastDone = NOW; save('jio recharge', { due: '2027-02-14' });
+  assert.equal(h.bills!.length, 1); assert.deepEqual({ ...h.bills![0], id: '' }, { id: '', name: 'Jio recharge', due: '2027-02-14', repeat: { every: 28, unit: 'day' }, level: 'family', lastDone: null, day: 14 });
+  h.bills = Array.from({ length: 100 }, (_, i) => bill(`b${i}`, 1)); assert.match(save('new one', { due: '2027-02-14' }).text, /already has 100/); assert.equal(h.bills.length, 100);
+});
+test('a home saved before bills existed still works', () => {
+  const h = filled(); delete h.bills; assert.deepEqual(viewFor(h, open).bills, []);
+  assert.match(act(h, h.members[0], shut, said('bill_when')).text, /no unpaid bill/); assert.match(act(h, h.members[0], shut, said('bill_when', 'rent')).text, /Nobody has told me/);
+  assert.equal(act(h, h.members[0], shut, simple('Jio recharge 14 January ko khatam hoga')).kind, 'saved'); assert.equal(h.bills!.length, 1);
 });
 test('refuses secrets and valuables', () => {
   for (const t of ['ATM pin 4321 hai', 'mera password abc', 'card 4111 1111 1111 1111', 'cash almirah mein hai', 'gehne locker mein hain']) assert.ok(refuse(t), t);

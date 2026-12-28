@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { ok, route } from '@/lib/http';
-import { addDays, todayIST } from '@/lib/dates';
+import { addDays, dayOf, todayIST } from '@/lib/dates';
 import { newHome } from '@/lib/make';
 import { signIn } from '@/lib/session';
 import { createHome, putPhoto } from '@/lib/store';
-import type { Item, Level } from '@/lib/types';
+import type { Bill, Item, Level } from '@/lib/types';
 /** Every visitor gets a private copy, so judges cannot disturb each other. */
 export const POST = route(async () => {
   const h = newHome({ name: 'Sharma home', owner: 'You', lang: 'hi-IN', pin: '1234', word: 'neela hathi', code6: '246810', demo: true });
@@ -21,6 +21,14 @@ export const POST = route(async () => {
   add('torch', 'shelf', 'top shelf, left side', 22, 28);
   add('medicines', 'shelf', 'white box, middle shelf', 72, 54);
   add('drill', null, '', 0, 0, 'open', { loan: { to: 'Verma ji', since: addDays(t, -6), due: addDays(t, 1) } });
+  const bill = (name: string, inDays: number, repeat: Bill['repeat'], level: Level): Bill => {
+    const due = addDays(t, inDays); return { id: randomUUID(), name, due, repeat, level, lastDone: null, day: dayOf(due) };
+  };
+  h.bills = [
+    bill('electricity bill', 4, { every: 1, unit: 'month' }, 'family'),
+    bill('mobile recharge', 9, { every: 28, unit: 'day' }, 'family'),
+    bill('insurance premium', 40, { every: 1, unit: 'year' }, 'locked'),
+  ];
   await createHome(h);
   for (const p of h.places) await putPhoto(p.photoId!, h.id, (await fs.readFile(path.join(process.cwd(), 'public', p.id === ids.almirah ? 'demo-almirah.jpg' : 'demo-shelf.jpg'))).toString('base64'));
   await signIn(h.id, h.members[0].id); return ok({ done: true });
