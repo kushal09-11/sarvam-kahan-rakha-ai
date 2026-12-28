@@ -12,7 +12,7 @@ import type { Bill, Item, Level } from '@/lib/types';
 export const POST = route(async (req) => {
   // The first screen sends its language. Older callers send nothing.
   const { lang } = await req.json().catch(() => ({}));
-  const h = newHome({ name: 'Sharma home', owner: 'You', lang: isLang(lang) ? lang : 'hi-IN', pin: '1234', word: 'neela hathi', code6: '246810', demo: true });
+  const h = newHome({ name: 'Sharma home', owner: 'You', lang: isLang(lang) ? lang : 'en-IN', pin: '1234', word: 'neela hathi', code6: '246810', demo: true });
   const t = todayIST(); const ids: Record<string, string> = {};
   for (const [k, name, level] of [['almirah', 'Bedroom almirah', 'locked'], ['shelf', 'Kitchen shelf', 'open']] as [string, string, Level][]) {
     ids[k] = randomUUID(); h.places.push({ id: ids[k], name, level, photoId: randomUUID(), photoAt: addDays(t, -3) });

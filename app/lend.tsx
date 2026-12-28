@@ -25,9 +25,9 @@ function LendSheet({ old, items, today, close, load }: { old?: Item; items: Item
     setBusy(true); setErr(''); try { await api('loans', 'POST', { id: known?.id, name, to, since, due: due || null }); await load(); close(); } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return <Sheet title={old ? up(t.word(old.name)) : t('Lend something')} close={close}><form className="sheetform" onSubmit={(e) => { e.preventDefault(); save(); }}>
-    {!old && <div className="acts"><label>{t('What did you give?')}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Drill')} list="kr-things" maxLength={60} /></label><datalist id="kr-things">{items.filter((i) => !i.loan).map((i) => <option key={i.id} value={up(t.word(i.name))} />)}</datalist></div>}
-    <div className="acts"><label>{t('Who took it?')}<input value={to} onChange={(e) => setTo(e.target.value)} placeholder={t('Sharma ji')} maxLength={40} /></label></div>
-    <div className="acts"><label>{t('When did they take it?')}<input type="date" value={since} min="2000-01-01" max={today} onChange={(e) => setSince(e.target.value)} /></label></div>
-    <div className="acts"><label>{t('When will it come back?')} <small>{t('(optional)')}</small><input type="date" value={due} min={since || undefined} max="2099-12-31" onChange={(e) => setDue(e.target.value)} /></label></div>
+    {!old && <div className="acts"><label>{t('What did you give?')}<input name="item" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Drill')} list="kr-things" maxLength={60} /></label><datalist id="kr-things">{items.filter((i) => !i.loan).map((i) => <option key={i.id} value={up(t.word(i.name))} />)}</datalist></div>}
+    <div className="acts"><label>{t('Who took it?')}<input name="person" autoComplete="off" value={to} onChange={(e) => setTo(e.target.value)} placeholder={t('Sharma ji')} maxLength={40} /></label></div>
+    <div className="acts"><label>{t('When did they take it?')}<input name="since" type="date" value={since} min="2000-01-01" max={today} onChange={(e) => setSince(e.target.value)} /></label></div>
+    <div className="acts"><label>{t('When will it come back?')} <small>{t('(optional)')}</small><input name="back-by" type="date" value={due} min={since || undefined} max="2099-12-31" onChange={(e) => setDue(e.target.value)} /></label></div>
     {err && <p className="err" role="alert">{t.msg(err)}</p>}<button className="btn main" disabled={busy || !name.trim() || !to.trim() || !since}>{t(busy ? 'Saving…' : old ? 'Save changes' : 'Save')}</button></form></Sheet>;
 }

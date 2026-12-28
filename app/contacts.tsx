@@ -26,8 +26,8 @@ function ContactSheet({ kind, old, close, load }: { kind: Kind; old?: Contact; c
   const tx = useText(), [name, setName] = useState(old?.name ?? ''), [phone, setPhone] = useState(old?.phone ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), t = KINDS[kind];
   const save = async () => { setBusy(true); setErr(''); try { await api('contacts', 'POST', { kind, name, phone }); await load(); close(); } catch (e) { setErr((e as Error).message); setBusy(false); } };
   return <Sheet title={tx(t.title)} close={close}><form className="sheetform" onSubmit={(e) => { e.preventDefault(); save(); }}>
-    <label>{tx('Name')}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={tx(t.name)} maxLength={60} /></label>
-    <div className="acts"><label>{tx('Phone number')}<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.phone} maxLength={40} /></label></div>
+    <label>{tx('Name')}<input name="contact" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder={tx(t.name)} maxLength={60} /></label>
+    <div className="acts"><label>{tx('Phone number')}<input name="phone" autoComplete="off" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.phone} maxLength={40} /></label></div>
     {err && <p className="err" role="alert">{tx.msg(err)}</p>}<button className="btn main" disabled={busy || !name.trim() || !phone.trim()}>{tx('Save number')}</button></form>
     <p className="note">{tx('Everyone in the family can see and call this number. Guests can’t.')}</p></Sheet>;
 }
