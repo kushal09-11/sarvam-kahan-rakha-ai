@@ -9,6 +9,7 @@ import { checkSecret, isBlocked, noteTry, photoLevel, soundKey, viewFor, weakWor
 import { newHome } from '../lib/make';
 import { latest } from '../lib/latest';
 import { findItems } from '../lib/match';
+import { limits, send, Stuck, stuckText } from '../lib/patient';
 import { isPhone, telLink } from '../lib/phone';
 import { score } from '../lib/score';
 import type { Access, Bill } from '../lib/types';
@@ -178,6 +179,19 @@ test('a slow, older reply never replaces a newer one', async () => {
   const c = load(), d = load(); waiting[2].ok('unlocked'); await c; waiting[3].ok('locked'); await d; assert.deepEqual(seen, ['new', 'locked']);
   const e = load(), f = load(); waiting[5].ok('newest'); await f; waiting[4].no(new Error('late error')); await e; assert.deepEqual(seen, ['new', 'locked', 'newest']);
   const g = load(); waiting[6].no(new Error('no internet')); await g; assert.equal(seen.at(-1), 'no internet');
+});
+test('only safe requests are ever sent twice', async () => {
+  const safe = [['home', 'GET'], ['score', 'GET'], ['unlock', 'DELETE'], ['home', 'DELETE']];
+  for (const [p, m] of safe) assert.ok(limits(p, m, false).length > 1, p + m);
+  for (const p of ['bills', 'items', 'contacts', 'places', 'members', 'ask', 'home', 'join', 'demo', 'unlock', 'hear', 'speak', 'suggest', 'bill-photo']) for (const m of ['POST', 'PATCH']) for (const f of [true, false]) assert.equal(limits(p, m, f).length, 1, p + m);
+  for (const p of ['bills', 'items', 'places']) { assert.equal(limits(p, 'DELETE', false).length, 1, p); assert.match(stuckText(p, 'POST'), /may not be saved/); }
+  const real = globalThis.fetch; let calls = 0, answerOn = 0;
+  globalThis.fetch = ((_: string, o: RequestInit) => new Promise((ok, no) => { calls++; if (calls === answerOn) ok(new Response('{"a":1}')); o.signal!.addEventListener('abort', () => no(new DOMException('', 'AbortError'))); })) as typeof fetch;
+  try {
+    answerOn = 2; assert.deepEqual(await send('/x', {}, [20, 20, 20]), { ok: true, body: { a: 1 } }); assert.equal(calls, 2);
+    calls = answerOn = 0; await assert.rejects(send('/x', {}, [20]), Stuck); assert.equal(calls, 1);
+    calls = 0; globalThis.fetch = (async () => { calls++; throw new TypeError('offline'); }) as typeof fetch; await assert.rejects(send('/x', {}, [20, 20]), TypeError); assert.equal(calls, 1);
+  } finally { globalThis.fetch = real; }
 });
 test('phone numbers', () => {
   for (const p of ['112', '+91 98765 43210', '1800-22-1111']) assert.ok(isPhone(p), p);
