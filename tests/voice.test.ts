@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { simple } from '../lib/brain';
+import { cleanBillPhoto, simple } from '../lib/brain';
 import { cleanRepeat, repeatFrom, whenFrom } from '../lib/when';
 
 const TODAY = '2026-12-28'; // Monday
@@ -116,4 +116,18 @@ test('simple understands 28+ bill and non-bill sentences in Hindi, Hinglish and 
     if (c.due !== undefined) assert.equal(got.due, c.due, `due for "${c.text}"`);
     if (c.repeat !== undefined) assert.deepEqual(got.repeat ?? null, c.repeat, `repeat for "${c.text}"`);
   }
+});
+
+test('cleanBillPhoto drops long numbers, refused names and invalid dates', () => {
+  assert.deepEqual(cleanBillPhoto({ name: 'BESCOM Electricity Bill', due: '2027-01-15' }), { name: 'BESCOM Electricity Bill', due: '2027-01-15' });
+  assert.deepEqual(cleanBillPhoto({ name: 'Jio 5G recharge', due: '2027-02-22' }), { name: 'Jio 5G recharge', due: '2027-02-22' });
+  assert.deepEqual(cleanBillPhoto({ name: 'Jio 299 plan', due: '2027-02-22' }), { name: 'Jio 299 plan', due: '2027-02-22' });
+  assert.deepEqual(cleanBillPhoto({ name: 'BESCOM 1234567890', due: '2027-01-15' }), { name: null, due: '2027-01-15' });
+  assert.deepEqual(cleanBillPhoto({ name: 'Jio 98765-43210', due: '2027-01-15' }), { name: null, due: '2027-01-15' });
+  assert.deepEqual(cleanBillPhoto({ name: 'Card 4111 1111 1111 1111', due: '2027-01-15' }), { name: null, due: '2027-01-15' });
+  assert.deepEqual(cleanBillPhoto({ name: 'Account 12345', due: '2027-01-15' }), { name: null, due: '2027-01-15' });
+  assert.deepEqual(cleanBillPhoto({ name: 'OTP bill', due: '2027-01-15' }), { name: null, due: '2027-01-15' });
+  assert.deepEqual(cleanBillPhoto({ name: 'unknown', due: '2027-02-30' }), { name: null, due: null });
+  assert.deepEqual(cleanBillPhoto({ name: '', due: '15 Jan 2027' }), { name: null, due: null });
+  assert.deepEqual(cleanBillPhoto({ name: 'MGL Gas Bill', due: '' }), { name: 'MGL Gas Bill', due: null });
 });
