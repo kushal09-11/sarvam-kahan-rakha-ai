@@ -1,10 +1,11 @@
 import { ask, hasKey, SarvamError } from './sarvam';
 import { knownIn } from './match';
 import { dueFrom, isDate, todayIST } from './dates';
+import type { Repeat } from './types';
 
 export type Meaning = {
-  action: 'save' | 'find' | 'who' | 'lend' | 'returned' | 'moved' | 'unknown';
-  item: string; names: string[]; place: string; person: string; due: string | null;
+  action: 'save' | 'find' | 'who' | 'lend' | 'returned' | 'moved' | 'bill_save' | 'bill_when' | 'unknown';
+  item: string; names: string[]; place: string; person: string; due: string | null; repeat?: Repeat | null;
 };
 const S = { type: 'string' };
 const schema = {

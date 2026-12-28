@@ -39,6 +39,8 @@ export function putItem(h: Home, me: Member, a: Access, v: { name: string; names
 
 /** Everything that changes or reveals an item goes through here, after the access check. */
 export function act(h: Home, me: Member, a: Access, m: Meaning, spot: Spot = {}): Answer {
+  // Bills come first: they may have no item, and an action not handled here would mark an item as missing.
+  if (m.action === 'bill_save' || m.action === 'bill_when') return { kind: 'info', text: 'Bills are coming soon.' };
   if (m.action === 'unknown' || !m.item) return { kind: 'none', text: 'I did not get that. Try "Where is the charger?" or "The charger is in the top drawer."' };
   if (m.action === 'save') {
     if (a.role === 'guest') return { kind: 'none', text: 'Guests can look for things but not save them.' };
