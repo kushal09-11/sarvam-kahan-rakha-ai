@@ -116,7 +116,7 @@ export function fixItemFromKnown(item: string, names: string[], text: string, ac
   if (action === 'bill_save' || action === 'bill_when' || action === 'unknown') return item;
   if (/\b(bill|policy|premium|paper|receipt|file)\b/i.test(item)) return item;
   if (knownIn(item)) return item;
-  const fromWords = names.map(knownIn).find(Boolean) ?? knownIn(text);
+  const fromWords = names.map(knownIn).find(Boolean) ?? (/^knife$/i.test(item.trim()) ? knownIn(text) : null);
   return fromWords ?? item;
 }
 export async function understand(text: string): Promise<Meaning> {

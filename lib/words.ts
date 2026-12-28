@@ -44,7 +44,7 @@ export const WORDS: Record<string, string[]> = {
     'ପ୍ରେସକ୍ରਿପସନ', 'ਪਰਚੀ', 'மருந்து சீட்டு', 'ప్రిస్క్రిప్షన్',
   ],
   spectacles: [
-    'spectacles', 'glasses', 'eyeglasses', 'chashma', 'चश्मा', 'চশমা', 'ચશ્મા',
+    'spectacles', 'specs', 'glasses', 'eyeglasses', 'chashma', 'चश्मा', 'চশমা', 'ચશ્મા',
     'ಕನ್ನಡಕ', 'കണ്ണട', 'चष्मा', 'ଚଷମା', 'ਐਨਕ', 'மூக்குக் கண்ணாடி', 'కళ్ళద్దాలు',
   ],
   remote: [
