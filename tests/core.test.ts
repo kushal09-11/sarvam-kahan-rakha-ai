@@ -74,6 +74,13 @@ test('not here anymore, moving, lending and returning', () => {
   go('charger is in the blue bag'); assert.match(go('charger kahan hai').text, /blue bag/); assert.equal(h.items.length, 2, 'moved, not copied');
   go('charger Raju ko diya'); assert.match(go('charger kahan hai').text, /Raju has the charger/); go('charger wapas aa gaya'); assert.equal(h.items[1].loan, null);
 });
+test('bill actions leave every item unchanged', () => {
+  const h = filled(), before = JSON.stringify(h);
+  for (const action of ['bill_save', 'bill_when'] as const) for (const item of ['', 'charger', 'passport']) for (const a of [shut, open, guest]) {
+    const r = act(h, h.members[0], a, { action, item, names: [], place: '', person: '', due: '2027-01-14', repeat: { every: 28, unit: 'day' } });
+    assert.equal(r.text, 'Bills are coming soon.'); assert.equal(JSON.stringify(h), before, `${action} ${item}`);
+  }
+});
 test('refuses secrets and valuables', () => {
   for (const t of ['ATM pin 4321 hai', 'mera password abc', 'card 4111 1111 1111 1111', 'cash almirah mein hai', 'gehne locker mein hain']) assert.ok(refuse(t), t);
   for (const t of ['passport almirah mein hai', 'safety pin drawer mein hai', 'insurance card blue file']) assert.equal(refuse(t), null, t);
