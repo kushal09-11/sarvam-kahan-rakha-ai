@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanBillPhoto, simple } from '../lib/brain';
-import { findItems, flat } from '../lib/match';
+import { findItems, flat, allNames } from '../lib/match';
 import { cleanRepeat, repeatFrom, whenFrom } from '../lib/when';
 import { WORDS } from '../lib/words';
 
@@ -208,4 +208,9 @@ test('findItems matches across all 11 languages and asks instead of guessing on 
   const kitRes = findItems(['kit'], kits);
   assert.equal(kitRes.hit, null);
   assert.equal(kitRes.maybe.length, 2);
+
+  // Duplicate photo suggestion filtering relies on allNames matching synonyms like flashlight -> torch.
+  const haveTorch = new Set(allNames(['torch']));
+  assert.ok(allNames(['Flashlight']).some((n) => haveTorch.has(n)));
+  assert.ok(!allNames(['Tea box']).some((n) => haveTorch.has(n)));
 });
