@@ -5,9 +5,9 @@ import { latest } from '@/lib/latest';
 import type { SeenBill } from '@/lib/lock';
 import type { Contact, Item, Level, Member, Pin } from '@/lib/types';
 import { Bills } from './bills';
-import { api, day, shrink } from './client';
+import { api, CHECK, day, shrink } from './client';
 import { Contacts, type Kind } from './contacts';
-import { LevelPick, LockIcon, Mic, Photo, Sheet } from './parts';
+import { LevelPick, LockIcon, Mic, Photo, Sheet, Slow } from './parts';
 import { GharScore } from './score';
 import { Welcome } from './welcome';
 
@@ -28,9 +28,10 @@ export default function App() {
   const [addBill, setAddBill] = useState(false), [contact, setContact] = useState<Kind | null>(null);
   const sound = useRef<HTMLAudioElement | null>(null);
   const [load] = useState(() => latest(() => api<State>('home'), setS, (e) => setErr(e.message)));
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); window.addEventListener(CHECK, load); return () => window.removeEventListener(CHECK, load); }, [load]);
+  const hide = () => { setAns((a) => (a?.hush ? null : a)); setPlaceId(null); setS((x) => x && { ...x, bills: x.bills.map(shutBill) }); };
   // When the five minutes end, the locked picture leaves the screen too.
-  useEffect(() => { if (!s?.until) return; const t = setTimeout(() => { setAns((a) => (a?.hush ? null : a)); setPlaceId(null); setS((x) => x && { ...x, bills: x.bills.map(shutBill) }); load(); }, Math.max(0, s.until - Date.now()) + 300); return () => clearTimeout(t); }, [s?.until, load]);
+  useEffect(() => { if (!s?.until) return; const t = setTimeout(() => { hide(); load(); }, Math.max(0, s.until - Date.now()) + 300); return () => clearTimeout(t); }, [s?.until, load]);
 
   const say = async (a: Ans) => { if (!s?.ai || a.hush) return; try { const { mp3 } = await api('speak', 'POST', { text: a.text, lang: a.lang }); if (!mp3) return; (sound.current ??= new Audio()).src = `data:audio/mpeg;base64,${mp3}`; await sound.current.play(); } catch { /* The answer is already on the screen. */ } };
   const ask = async (q: Req) => {
@@ -41,7 +42,7 @@ export default function App() {
   const spoke = async (b: Blob) => { setErr(''); setMode('think'); try { const f = new FormData(); f.set('audio', b); const { text } = await api('hear', 'POST', f); setHeard(text); await ask({ text }); } catch (e) { setErr((e as Error).message); setMode(''); } };
   const change = async (body: object, after?: () => void) => { try { await api('items', 'PATCH', body); after?.(); await load(); } catch (e) { setErr((e as Error).message); } };
 
-  if (!s) return <main className="app">{err ? <><p className="err">{err}</p><button className="btn" onClick={() => { setErr(''); load(); }}>Try again</button></> : <p className="note">Opening…</p>}</main>;
+  if (!s) return <main className="app">{err ? <><p className="err">{err}</p><button className="btn" onClick={() => { setErr(''); load(); }}>Try again</button></> : <p className="note">Opening…</p>}<Slow bar /></main>;
   if (!s.home) return <Welcome done={load} />;
   const guest = s.me.role === 'guest', lang = s.me.lang;
   const item = s.items.find((i): i is Item & { hidden: false } => !i.hidden && i.id === ans?.itemId);
@@ -50,7 +51,7 @@ export default function App() {
   const line = mode === 'listen' ? 'Listening. Tap to stop.' : mode === 'think' ? 'Looking…' : ans?.text ?? 'What are you looking for?';
   const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
-  return <main className="app">
+  return <main className="app"><Slow bar />
     <header className="top"><div className="brand">Kahan Rakha<small>{s.home.name}</small></div>
       <select aria-label="Your language" value={lang} onChange={async (e) => { await api('home', 'PATCH', { lang: e.target.value }).catch((x) => setErr(x.message)); load(); }}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select></header>
     {s.home.demo && <p className="demo">This is a sample home, and only you can see your copy. Ask for the insurance card. The safety word is <b>neela hathi</b>.</p>}
@@ -73,7 +74,7 @@ export default function App() {
           {!guest && item.loan && <button className="btn" onClick={() => change({ id: item.id, do: 'back' }, () => ask({ itemId: item.id }))}>It came back</button>}</div>}
         <form className="row" onSubmit={(e) => { e.preventDefault(); setHeard(''); if (typed.trim()) ask({ text: typed }); }}><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Torch kahan hai?" aria-label="Type instead" maxLength={300} /><button className="btn main" disabled={!!mode}>Ask</button></form>
         {!s.ai && <p className="note acts">Voice is off until a Sarvam key is added. Typing works in Hindi and English.</p>}
-        {!!s.until && <button className="link" onClick={async () => { await api('unlock', 'DELETE'); setAns(null); load(); }}>Lock again now</button>}
+        {!!s.until && <button className="link" onClick={async () => { setErr(''); hide(); try { await api('unlock', 'DELETE'); setAns(null); load(); } catch (e) { setErr(`Not locked yet. ${(e as Error).message}`); } }}>Lock again now</button>}
       </div>
       <div>
         <section><div className="head"><h2>Places</h2>{!guest && <button className="btn" onClick={() => setAdding(true)}>Add a photo</button>}</div>
@@ -87,7 +88,7 @@ export default function App() {
         {!guest && <Contacts contacts={s.contacts} edit={contact} setEdit={setContact} load={load} />}
         {s.items.length > 0 && <section><div className="head"><h2>Everything saved</h2></div><ul className="list">{s.items.map((i) => <li key={i.id}><button className="itembtn" onClick={() => { setHeard(''); window.scrollTo({ top: 0, behavior: 'smooth' }); ask({ itemId: i.id }); }}><b>{up(i.name)}</b><small>{i.hidden ? 'Locked' : i.loan ? `With ${i.loan.to}` : i.missing ? 'Not in its place' : [i.placeText, s.places.find((p) => p.id === i.placeId)?.name].filter(Boolean).join(', ')}</small></button>{i.level === 'locked' && <LockIcon />}</li>)}</ul></section>}
         {s.me.role === 'owner' && <Family s={s} load={load} />}
-        <button className="link" onClick={async () => { await api('home', 'DELETE'); setAns(null); load(); }}>{s.home.demo ? 'Leave the sample home' : 'Leave this home on this phone'}</button>
+        <button className="link" onClick={async () => { setErr(''); try { await api('home', 'DELETE'); setAns(null); load(); } catch (e) { setErr((e as Error).message); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}>{s.home.demo ? 'Leave the sample home' : 'Leave this home on this phone'}</button>
       </div>
     </div>
     {unlock && <Unlock s={s} close={() => setUnlock(null)} done={async () => { const q = unlock.then; setUnlock(null); await load(); if (q) ask(q); }} />}

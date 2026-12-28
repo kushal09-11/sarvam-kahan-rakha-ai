@@ -1,9 +1,19 @@
+import { limits, send, Stuck, stuckText } from '@/lib/patient';
+/** How many requests have waited unusually long. The screen shows a line while there are any. */
+let waiting = 0; const watchers = new Set<() => void>();
+const wait = (n: number) => { waiting += n; watchers.forEach((f) => f()); };
+export const slow = { watch: (f: () => void) => { watchers.add(f); return () => { watchers.delete(f); }; }, now: () => waiting > 0 };
+/** Sent when a save got no answer. The page loads the list again, to show whether it was saved. */
+export const CHECK = 'kr-check';
 export async function api<T = any>(path: string, method = 'GET', body?: object | FormData): Promise<T> {
-  let r: Response;
-  try { r = await fetch(`/api/${path}`, { method, cache: 'no-store', headers: body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : undefined, body: body instanceof FormData ? body : body && JSON.stringify(body) }); }
-  catch { throw new Error('No internet. Check your connection and try again.'); }
-  const j = await r.json().catch(() => ({ error: 'Something went wrong. Try again.' }));
-  if (!r.ok) throw new Error(j.error); return j;
+  const form = body instanceof FormData, tries = limits(path, method, form); let counted = false;
+  // Speech plays after the answer is already on the screen, so nobody is waiting for it.
+  const t = path === 'speak' ? undefined : setTimeout(() => { counted = true; wait(1); }, Math.min(tries[0] / 3, 10_000));
+  try {
+    const r = await send(`/api/${path}`, { method, cache: 'no-store', headers: body && !form ? { 'Content-Type': 'application/json' } : undefined, body: form ? body : body && JSON.stringify(body) }, tries)
+      .catch((e) => { if (!(e instanceof Stuck)) throw new Error('No internet. Check your connection and try again.'); if (method !== 'GET' && path !== 'speak') window.dispatchEvent(new Event(CHECK)); throw new Error(stuckText(path, method)); });
+    if (!r.ok) throw new Error(r.body.error); return r.body;
+  } finally { clearTimeout(t); if (counted) wait(-1); }
 }
 /** Redraws the photo small. This also drops its hidden location data before it leaves the phone. */
 export async function shrink(f: File): Promise<Blob> {

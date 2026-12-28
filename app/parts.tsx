@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { record, type Rec } from './client';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { record, slow, type Rec } from './client';
 export const LockIcon = () => <svg className="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" role="img" aria-label="Locked"><rect x="4" y="10" width="16" height="11" rx="1.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>;
 const MicIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="9" y="2.5" width="6" height="12" rx="3" /><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" /></svg>;
 /** One button: tap to talk, tap again to stop. */
@@ -14,10 +14,12 @@ export function Mic({ onAudio, onErr, busy, className = 'btn', label = 'Speak', 
   };
   return <button type="button" className={className} data-on={on} aria-pressed={on} disabled={busy} onClick={go} aria-label={on ? 'Stop recording' : label}>{big ? on ? <svg viewBox="0 0 24 24" aria-hidden><rect x="6" y="6" width="12" height="12" fill="currentColor" /></svg> : <MicIcon /> : on ? 'Stop' : label}</button>;
 }
+/** Tells people the wait is the connection, not something they did. */
+export function Slow({ bar }: { bar?: boolean }) { const on = useSyncExternalStore(slow.watch, slow.now, () => false); return <div role="status">{on && <p className={bar ? 'slow foot' : 'slow'}>The connection is slow. Still trying…</p>}</div>; }
 export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const d = useRef<HTMLDialogElement>(null);
   useEffect(() => { const x = d.current!; if (!x.open) x.showModal(); return () => x.close(); }, []);
-  return <dialog ref={d} aria-label={title} onCancel={(e) => { e.preventDefault(); close(); }}><div className="sheet"><div className="head"><h2>{title}</h2><button className="link" onClick={close}>Close</button></div>{children}</div></dialog>;
+  return <dialog ref={d} aria-label={title} onCancel={(e) => { e.preventDefault(); close(); }}><div className="sheet"><div className="head"><h2>{title}</h2><button className="link" onClick={close}>Close</button></div><Slow />{children}</div></dialog>;
 }
 export function LevelPick({ value, set, noLock }: { value: string; set: (v: string) => void; noLock?: boolean }) {
   return <fieldset><legend>Who can see it?</legend>{([['open', 'Everyone in the home, guests too'], ['family', 'Family only'], ['locked', 'Locked. Needs the safety word']] as const).map(([v, t]) =>
