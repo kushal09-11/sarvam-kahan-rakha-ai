@@ -57,6 +57,8 @@ Even though the underlying `english` answers and server decisions were **50/50**
 
 *(All `hi-09`, `en-09`, `ta-09`, `te-09`, `bn-09` missing-item replies translated cleanly as "nobody has told me yet" — zero invented places in English or localized text.)*
 
+**Follow-up fix (same day, 2026-12-28):** Added `clarifyForTranslate()` in `lib/sarvam.ts` to clarify `"Look for the "`, `"has the "`, `"torch"`, and `"drill"` before calling `sarvam-translate:v1`. Spot-checking those 5 phrasings directly against `sarvam-translate:v1` produced `टॉर्च` (instead of `मशाल`) in Hindi, `மின்விளக்கை` in Tamil, `துரப்பண இயந்திரத்தை ... இரவல்` in Tamil, `డ్రిల్ మెషీన్ తీసుకున్నారు` in Telugu, and `ड्रिल मशीन उधार ली है` in Hindi. *(The original 50-question score above was not altered.)*
+
 ## Spoken-aloud phone test (pending — Badri)
 
 Typed tests do **not** test the phone microphone or Saaras speech-to-text. Ask at least **10** questions from `tests/questions/questions.json` aloud on a phone against `https://sarvam-kahan-rakha-ai.vercel.app/` and fill in this table honestly:
