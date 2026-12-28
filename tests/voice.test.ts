@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanBillPhoto, simple } from '../lib/brain';
+import { findItems, flat } from '../lib/match';
 import { cleanRepeat, repeatFrom, whenFrom } from '../lib/when';
+import { WORDS } from '../lib/words';
 
 const TODAY = '2026-12-28'; // Monday
 
@@ -130,4 +132,80 @@ test('cleanBillPhoto drops long numbers, refused names and invalid dates', () =>
   assert.deepEqual(cleanBillPhoto({ name: 'unknown', due: '2027-02-30' }), { name: null, due: null });
   assert.deepEqual(cleanBillPhoto({ name: '', due: '15 Jan 2027' }), { name: null, due: null });
   assert.deepEqual(cleanBillPhoto({ name: 'MGL Gas Bill', due: '' }), { name: 'MGL Gas Bill', due: null });
+});
+
+test('WORDS has 52+ household items with no duplicate synonyms across items', () => {
+  assert.ok(Object.keys(WORDS).length >= 52, `expected >= 52 items, got ${Object.keys(WORDS).length}`);
+  const required = [
+    'aadhaar card', 'pan card', 'ration card', 'voter id', 'driving licence',
+    'prescription', 'spectacles', 'remote', 'sewing kit', 'batteries',
+    'extension board', 'gas book', 'school certificate', 'marksheet',
+  ];
+  for (const key of required) assert.ok(key in WORDS, `missing ${key}`);
+
+  const owner = new Map<string, string>();
+  for (const [en, syns] of Object.entries(WORDS)) {
+    for (const s of syns) {
+      const f = flat(s);
+      if (!f) continue;
+      const prev = owner.get(f);
+      if (prev && prev !== en) assert.fail(`synonym collision "${s}" (${f}) between "${prev}" and "${en}"`);
+      owner.set(f, en);
+    }
+  }
+});
+
+test('findItems matches across all 11 languages and asks instead of guessing on ties', () => {
+  const items = Object.keys(WORDS).map((name) => ({ name, names: [] as string[] }));
+  const crossLang: [string, string][] = [
+    ['आधार कार्ड', 'aadhaar card'],
+    ['பான் கார்டு', 'pan card'],
+    ['రేషన్ కార్డు', 'ration card'],
+    ['ভোটার আইডি', 'voter id'],
+    ['ড্রাইভিং লাইসেন্স', 'driving licence'],
+    ['കുറിപ്പടി', 'prescription'],
+    ['ಕನ್ನಡಕ', 'spectacles'],
+    ['રિમોટ', 'remote'],
+    ['ਸੂਈ ਧਾਗਾ', 'sewing kit'],
+    ['ಬ್ಯಾಟರಿ', 'batteries'],
+    ['ଏକ୍ସଟେନସନ ବୋର୍ଡ', 'extension board'],
+    ['गॅस बुक', 'gas book'],
+    ['பள்ளிச் சான்றிதழ்', 'school certificate'],
+    ['മാർക്ക് ലിസ്റ്റ്', 'marksheet'],
+    ['chashma', 'spectacles'],
+    ['sui dhaga', 'sewing kit'],
+    ['তোয়ালে', 'towel'],
+    ['தீப்பெட்டி', 'matchbox'],
+    ['సుత్తి', 'hammer'],
+    ['ചീപ്പ്', 'comb'],
+  ];
+  for (const [query, expected] of crossLang) {
+    assert.equal(findItems([query], items).hit?.name, expected, `query "${query}" should find "${expected}"`);
+  }
+
+  // Two similar items must ask (maybe.length >= 2, hit: null) instead of guessing.
+  const cards = [
+    { name: 'aadhaar card', names: [] as string[] },
+    { name: 'pan card', names: [] as string[] },
+    { name: 'ration card', names: [] as string[] },
+  ];
+  const cardRes = findItems(['card'], cards);
+  assert.equal(cardRes.hit, null);
+  assert.ok(cardRes.maybe.length >= 2);
+
+  const books = [
+    { name: 'gas book', names: [] as string[] },
+    { name: 'bank book', names: [] as string[] },
+  ];
+  const bookRes = findItems(['book'], books);
+  assert.equal(bookRes.hit, null);
+  assert.equal(bookRes.maybe.length, 2);
+
+  const kits = [
+    { name: 'sewing kit', names: [] as string[] },
+    { name: 'first aid kit', names: [] as string[] },
+  ];
+  const kitRes = findItems(['kit'], kits);
+  assert.equal(kitRes.hit, null);
+  assert.equal(kitRes.maybe.length, 2);
 });
