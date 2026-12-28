@@ -45,6 +45,9 @@ export async function translate(text: string, to: Lang): Promise<string> {
 /** Bulbul: text to speech, returned as base64 MP3. */
 export async function speak(text: string, lang: Lang): Promise<string> {
   const speaker = LANGS.find((l) => l.code === lang)!.speaker;
-  const r = await call('/text-to-speech', json({ text: text.slice(0, 1500), language_code: lang, model: 'bulbul:v4-flash', speaker, pace: 0.95, output_audio_codec: 'mp3' }));
+  const r = await call('/text-to-speech', json({
+    text: text.slice(0, 1500), language_code: lang, model: 'bulbul:v4-flash', speaker,
+    pace: 0.95, output_audio_codec: 'mp3', speech_sample_rate: 48000, enable_preprocessing: true,
+  }));
   return r.audios?.[0] ?? '';
 }
