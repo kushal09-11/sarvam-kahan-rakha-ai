@@ -12,6 +12,8 @@ export type Item = {
 export type Repeat = { every: number; unit: 'day' | 'month' | 'year' };
 /** due and lastDone are YYYY-MM-DD. day is the original day of the month, so a bill due on the 31st does not drift to the 28th. */
 export type Bill = { id: string; name: string; due: string; repeat: Repeat | null; level: Level; lastDone: string | null; day?: number };
+/** ID papers that count for Ghar Score. */
+export const PAPERS = ['passport', 'aadhaar card', 'pan card', 'voter id', 'driving licence', 'ration card'];
 export type Contact = { kind: 'insurer' | 'emergency'; name: string; phone: string };
 export type Fails = { count: number; until: number };
 export type Home = {

@@ -8,6 +8,8 @@ import { cleanJpeg } from '../lib/jpeg';
 import { checkSecret, isBlocked, noteTry, photoLevel, soundKey, viewFor, weakWord } from '../lib/lock';
 import { newHome } from '../lib/make';
 import { findItems } from '../lib/match';
+import { isPhone, telLink } from '../lib/phone';
+import { score } from '../lib/score';
 import type { Access, Bill } from '../lib/types';
 
 const home = () => newHome({ name: 'Test', owner: 'Papa', lang: 'hi-IN', pin: '1234', word: 'neela hathi', code6: '246810' });
@@ -144,6 +146,34 @@ test('a calendar file is all day, reminds the day before and keeps lines short',
   for (const l of ['DTSTART;VALUE=DATE:20261231', 'DTEND;VALUE=DATE:20270101', 'TRIGGER:-PT15H', 'DTSTAMP:20261228T060000Z']) assert.ok(lines.includes(l), l);
   assert.ok(lines.every((l) => Buffer.byteLength(l) <= 75)); assert.equal(lines.filter((l) => l === 'END:VEVENT').length, 1);
   assert.match(out.replace(/\r\n /g, ''), /SUMMARY:बिजली का बिल\\, .*a\\;b END:VEVENT due\r\n/);
+});
+const kept = (h: ReturnType<typeof home>, name: string, more = {}) => { h.items.push({ id: name, name, names: [], placeId: null, placeText: 'secret spot', pin: null, level: 'locked', savedAt: NOW, savedBy: 'Papa', missing: false, loan: null, ...more }); };
+const RULES: [string, number, (h: ReturnType<typeof home>) => void][] = [
+  ['insurance', 2, (h) => kept(h, 'बीमा कार्ड')], ['bill', 2, (h) => { h.bills = [bill('rent', -2)]; }],
+  ['family', 2, (h) => { h.members.push({ id: 'm2', name: 'Amma', lang: 'hi-IN', role: 'family', approved: true }); }],
+  ['paper', 1, (h) => kept(h, 'आधार')], ['medicines', 1, (h) => kept(h, 'dawai')],
+  ['insurer', 1, (h) => { h.contacts = [...(h.contacts ?? []), { kind: 'insurer', name: 'LIC', phone: '1800 123' }]; }],
+  ['emergency', 1, (h) => { h.contacts = [...(h.contacts ?? []), { kind: 'emergency', name: 'Ravi', phone: '112' }]; }],
+];
+test('Ghar Score: empty home, each rule alone, and a full home', () => {
+  const none = score(home()); assert.equal(none.points, 0); assert.equal(none.nextId, 'insurance'); assert.equal(none.rules.reduce((n, r) => n + r.points, 0), 10);
+  const full = home();
+  for (const [id, points, set] of RULES) {
+    const h = home(); set(h); set(full); const s = score(h);
+    assert.equal(s.points, points, id); assert.deepEqual(s.rules.filter((r) => r.done).map((r) => r.id), [id]); assert.notEqual(s.nextId, id);
+  }
+  const s = score(full); assert.equal(s.points, 10); assert.equal(s.next, null); assert.equal(s.nextId, null); assert.ok(!JSON.stringify(s).includes('secret spot'));
+  full.items[0].missing = true; assert.equal(score(full).points, 8); assert.equal(score(full).nextId, 'insurance');
+});
+test('Ghar Score does not count things that are not ready', () => {
+  const h = home(); kept(h, 'passport', { placeText: '' }); kept(h, 'passport photos'); h.bills = [bill('tax', 3, { lastDone: NOW })];
+  h.members.push({ id: 'a', name: 'A', lang: 'hi-IN', role: 'family', approved: false }, { id: 'g', name: 'G', lang: 'hi-IN', role: 'guest', approved: false });
+  assert.equal(score(h).points, 0); kept(h, 'pan card', { placeId: 'p1', placeText: '' }); assert.equal(score(h).points, 1);
+});
+test('phone numbers', () => {
+  for (const p of ['112', '+91 98765 43210', '1800-22-1111']) assert.ok(isPhone(p), p);
+  for (const p of ['12', '', '+', '91+98765', 'call me', '1234567890123456', '112;ext=1']) assert.ok(!isPhone(p), p);
+  assert.equal(telLink('+91 98765-43210'), 'tel:+919876543210');
 });
 test('a home saved before bills existed still works', () => {
   const h = filled(); delete h.bills; assert.deepEqual(viewFor(h, open).bills, []);

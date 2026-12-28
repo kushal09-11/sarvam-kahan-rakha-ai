@@ -2,15 +2,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LANGS } from '@/lib/langs';
 import type { SeenBill } from '@/lib/lock';
-import type { Item, Level, Member, Pin } from '@/lib/types';
+import type { Contact, Item, Level, Member, Pin } from '@/lib/types';
 import { Bills } from './bills';
 import { api, day, shrink } from './client';
+import { Contacts, type Kind } from './contacts';
 import { LevelPick, LockIcon, Mic, Photo, Sheet } from './parts';
+import { GharScore } from './score';
 import { Welcome } from './welcome';
 
 type Seen = (Item & { hidden: false }) | { id: string; name: string; level: Level; hidden: true };
 type PlaceV = { id: string; name: string; level: Level; photo: string | null; photoAt: string | null; photoLocked: boolean; noAi: boolean };
-type State = { ai: boolean; home: { name: string; code: string | null; demo: boolean } | null; me: Member; until: number; items: Seen[]; bills: SeenBill[]; places: PlaceV[]; members: Member[]; alerts: { at: string; text: string }[] };
+type State = { ai: boolean; home: { name: string; code: string | null; demo: boolean } | null; me: Member; until: number; items: Seen[]; bills: SeenBill[]; contacts: Contact[]; places: PlaceV[]; members: Member[]; alerts: { at: string; text: string }[] };
 type Ans = { kind: string; text: string; lang: string; itemId?: string; placeId?: string | null; pin?: Pin | null; choices?: { id: string; name: string }[]; hush?: boolean };
 type Req = { text?: string; itemId?: string };
 /** Locked bills go back to a name only, even when the phone has no internet to reload. */
@@ -22,6 +24,7 @@ export default function App() {
   const [ans, setAns] = useState<Ans | null>(null), [heard, setHeard] = useState(''), [err, setErr] = useState('');
   const [mode, setMode] = useState<'' | 'listen' | 'think'>(''), [typed, setTyped] = useState('');
   const [placeId, setPlaceId] = useState<string | null>(null), [adding, setAdding] = useState(false), [unlock, setUnlock] = useState<{ then?: Req } | null>(null);
+  const [addBill, setAddBill] = useState(false), [contact, setContact] = useState<Kind | null>(null);
   const sound = useRef<HTMLAudioElement | null>(null);
   const load = useCallback(async () => { try { setS(await api<State>('home')); } catch (e) { setErr((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
@@ -75,10 +78,12 @@ export default function App() {
         <section><div className="head"><h2>Places</h2>{!guest && <button className="btn" onClick={() => setAdding(true)}>Add a photo</button>}</div>
           {s.places.length ? <div className="places">{s.places.map((p) => <button className="place" key={p.id} onClick={() => (p.photoLocked || p.name === 'Locked place' ? setUnlock({}) : setPlaceId(p.id))}><span className="pic">{p.photo ? <img src={`/api/photo/${p.photo}`} alt="" loading="lazy" /> : p.photoLocked ? <LockIcon /> : null}</span>{p.name}<small>{p.photo ? `Photo from ${day(p.photoAt!)}` : p.photoLocked ? 'Photo is locked' : 'No photo'}</small></button>)}</div>
             : <p className="note">Take a photo of an almirah or shelf, then tap where each thing is kept.</p>}</section>
-        <Bills bills={s.bills} guest={guest} approved={s.me.approved} today={today} load={load} unlock={() => setUnlock({})} />
+        <Bills bills={s.bills} guest={guest} approved={s.me.approved} today={today} add={addBill} setAdd={setAddBill} load={load} unlock={() => setUnlock({})} />
         <section><div className="head"><h2>Who has it?</h2></div>
           {lent.length ? <ul className="list">{lent.map((i) => <li key={i.id}><span className="grow"><b>{up(i.loan!.to)}</b> has the {i.name}<small className={i.loan!.due && i.loan!.due < today ? 'late' : ''}>{i.loan!.due ? `${i.loan!.due < today ? 'Was due' : 'Due'} ${day(i.loan!.due)}` : `Since ${day(i.loan!.since)}`}</small></span>{!guest && <button className="btn" onClick={() => change({ id: i.id, do: 'back' })}>It came back</button>}</li>)}</ul>
             : <p className="note">Nothing is lent out. Say “Drill Sharma ji ko di” when you give something.</p>}</section>
+        {!guest && <GharScore home={s} owner={s.me.role === 'owner'} approved={s.me.approved} load={load} open={(id) => (id === 'bill' ? setAddBill(true) : id === 'family' ? document.getElementById('family')?.scrollIntoView({ behavior: 'smooth' }) : setContact(id))} />}
+        {!guest && <Contacts contacts={s.contacts} edit={contact} setEdit={setContact} load={load} />}
         {s.items.length > 0 && <section><div className="head"><h2>Everything saved</h2></div><ul className="list">{s.items.map((i) => <li key={i.id}><button className="itembtn" onClick={() => { setHeard(''); window.scrollTo({ top: 0, behavior: 'smooth' }); ask({ itemId: i.id }); }}><b>{up(i.name)}</b><small>{i.hidden ? 'Locked' : i.loan ? `With ${i.loan.to}` : i.missing ? 'Not in its place' : [i.placeText, s.places.find((p) => p.id === i.placeId)?.name].filter(Boolean).join(', ')}</small></button>{i.level === 'locked' && <LockIcon />}</li>)}</ul></section>}
         {s.me.role === 'owner' && <Family s={s} load={load} />}
         <button className="link" onClick={async () => { await api('home', 'DELETE'); setAns(null); load(); }}>{s.home.demo ? 'Leave the sample home' : 'Leave this home on this phone'}</button>
@@ -140,7 +145,7 @@ function PlaceSheet({ s, p, close, load }: { s: State; p: PlaceV; close: () => v
 }
 function Family({ s, load }: { s: State; load: () => void }) {
   const [err, setErr] = useState(''); const go = async (b: object) => { try { await api('members', 'PATCH', b); load(); } catch (e) { setErr((e as Error).message); } };
-  return <section><div className="head"><h2>Family</h2><span>Home code <b>{s.home!.code}</b></span></div>{err && <p className="err">{err}</p>}
+  return <section id="family"><div className="head"><h2>Family</h2><span>Home code <b>{s.home!.code}</b></span></div>{err && <p className="err">{err}</p>}
     <ul className="list">{s.members.map((m) => <li key={m.id}><span className="grow"><b>{m.name}</b><small>{m.role === 'owner' ? 'Owner' : m.role === 'guest' ? 'Guest' : m.approved ? 'Can unlock with the safety word' : 'Cannot open locked things'}</small></span>{m.role === 'family' && <button className="btn" onClick={() => go({ id: m.id, approved: !m.approved })}>{m.approved ? 'Stop unlocking' : 'Allow unlocking'}</button>}{m.role !== 'owner' && <button className="link" onClick={() => go({ id: m.id, remove: true })}>Remove</button>}</li>)}</ul>
     {s.alerts.length > 0 && <><h3 style={{ marginTop: 18 }}>Recent activity</h3><ul className="list">{s.alerts.slice(0, 5).map((a) => <li key={a.at + a.text}><span className="grow">{a.text}<small>{new Date(a.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span></li>)}</ul></>}</section>;
 }
