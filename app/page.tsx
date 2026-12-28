@@ -7,7 +7,7 @@ import type { Contact, Item, Level, Member, Pin } from '@/lib/types';
 import { Bills } from './bills';
 import { api, CHECK, day, shrink } from './client';
 import { Contacts, type Kind } from './contacts';
-import { LevelPick, LockIcon, Mic, Photo, Sheet, Slow } from './parts';
+import { LevelPick, LockIcon, Mic, Photo, PhotoInput, Sheet, Slow } from './parts';
 import { GharScore } from './score';
 import { Welcome } from './welcome';
 
@@ -26,6 +26,7 @@ export default function App() {
   const [mode, setMode] = useState<'' | 'listen' | 'think'>(''), [typed, setTyped] = useState('');
   const [placeId, setPlaceId] = useState<string | null>(null), [adding, setAdding] = useState(false), [unlock, setUnlock] = useState<{ then?: Req } | null>(null);
   const [addBill, setAddBill] = useState(false), [contact, setContact] = useState<Kind | null>(null);
+  const [changing, setChanging] = useState(''), [sureItem, setSureItem] = useState('');
   const sound = useRef<HTMLAudioElement | null>(null);
   const [load] = useState(() => latest(() => api<State>('home'), setS, (e) => setErr(e.message)));
   useEffect(() => { load(); window.addEventListener(CHECK, load); return () => window.removeEventListener(CHECK, load); }, [load]);
@@ -40,7 +41,7 @@ export default function App() {
     catch (e) { setErr((e as Error).message); } setMode('');
   };
   const spoke = async (b: Blob) => { setErr(''); setMode('think'); try { const f = new FormData(); f.set('audio', b); const { text } = await api('hear', 'POST', f); setHeard(text); await ask({ text }); } catch (e) { setErr((e as Error).message); setMode(''); } };
-  const change = async (body: object, after?: () => void) => { try { await api('items', 'PATCH', body); after?.(); await load(); } catch (e) { setErr((e as Error).message); } };
+  const change = async (body: { id: string; do: string }, after?: () => void) => { setChanging(body.id); setErr(''); try { await api('items', 'PATCH', body); after?.(); await load(); } catch (e) { setErr((e as Error).message); } setChanging(''); setSureItem(''); };
 
   if (!s) return <main className="app">{err ? <><p className="err">{err}</p><button className="btn" onClick={() => { setErr(''); load(); }}>Try again</button></> : <p className="note">Opening…</p>}<Slow bar /></main>;
   if (!s.home) return <Welcome done={load} />;
@@ -69,9 +70,10 @@ export default function App() {
         {ans?.kind === 'locked' && !guest && <div className="acts"><button className="btn main" onClick={() => setUnlock({ then: { itemId: ans.itemId } })}>Unlock</button></div>}
         {ans && item && !mode && <div className="row acts">
           {s.ai && !ans.hush && <button className="btn" onClick={() => say(ans)}>Play again</button>}
-          {!guest && !item.missing && !item.loan && <button className="btn warn" onClick={() => change({ id: item.id, do: 'missing' }, () => ask({ itemId: item.id }))}>Not here anymore</button>}
-          {!guest && item.missing && <button className="btn" onClick={() => change({ id: item.id, do: 'back' }, () => ask({ itemId: item.id }))}>It is back in its place</button>}
-          {!guest && item.loan && <button className="btn" onClick={() => change({ id: item.id, do: 'back' }, () => ask({ itemId: item.id }))}>It came back</button>}</div>}
+          {!guest && !item.missing && !item.loan && <button className="btn warn" disabled={!!changing} onClick={() => change({ id: item.id, do: 'missing' }, () => ask({ itemId: item.id }))}>{changing ? 'Saving…' : 'Not here anymore'}</button>}
+          {!guest && item.missing && <button className="btn" disabled={!!changing} onClick={() => change({ id: item.id, do: 'back' }, () => ask({ itemId: item.id }))}>{changing ? 'Saving…' : 'It is back in its place'}</button>}
+          {!guest && item.loan && <button className="btn" disabled={!!changing} onClick={() => change({ id: item.id, do: 'back' }, () => ask({ itemId: item.id }))}>{changing ? 'Saving…' : 'It came back'}</button>}
+          {!guest && <button className={sureItem === item.id ? 'btn warn' : 'link'} disabled={!!changing} onClick={() => (sureItem === item.id ? change({ id: item.id, do: 'delete' }, () => setAns(null)) : setSureItem(item.id))}>{sureItem === item.id ? `Yes, delete the ${item.name}` : 'Delete'}</button>}</div>}
         <form className="row" onSubmit={(e) => { e.preventDefault(); setHeard(''); if (typed.trim()) ask({ text: typed }); }}><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Torch kahan hai?" aria-label="Type instead" maxLength={300} /><button className="btn main" disabled={!!mode}>Ask</button></form>
         {!s.ai && <p className="note acts">Voice is off until a Sarvam key is added. Typing works in Hindi and English.</p>}
         {!!s.until && <button className="link" onClick={async () => { setErr(''); hide(); try { await api('unlock', 'DELETE'); setAns(null); load(); } catch (e) { setErr(`Not locked yet. ${(e as Error).message}`); } }}>Lock again now</button>}
@@ -80,9 +82,9 @@ export default function App() {
         <section><div className="head"><h2>Places</h2>{!guest && <button className="btn" onClick={() => setAdding(true)}>Add a photo</button>}</div>
           {s.places.length ? <div className="places">{s.places.map((p) => <button className="place" key={p.id} onClick={() => (p.photoLocked || p.name === 'Locked place' ? setUnlock({}) : setPlaceId(p.id))}><span className="pic">{p.photo ? <img src={`/api/photo/${p.photo}`} alt="" loading="lazy" /> : p.photoLocked ? <LockIcon /> : null}</span>{p.name}<small>{p.photo ? `Photo from ${day(p.photoAt!)}` : p.photoLocked ? 'Photo is locked' : 'No photo'}</small></button>)}</div>
             : <p className="note">Take a photo of an almirah or shelf, then tap where each thing is kept.</p>}</section>
-        <Bills bills={s.bills} guest={guest} approved={s.me.approved} today={today} add={addBill} setAdd={setAddBill} load={load} unlock={() => setUnlock({})} />
+        <Bills bills={s.bills} ai={s.ai} guest={guest} approved={s.me.approved} today={today} add={addBill} setAdd={setAddBill} load={load} unlock={() => setUnlock({})} />
         <section><div className="head"><h2>Who has it?</h2></div>
-          {lent.length ? <ul className="list">{lent.map((i) => <li key={i.id}><span className="grow"><b>{up(i.loan!.to)}</b> has the {i.name}<small className={i.loan!.due && i.loan!.due < today ? 'late' : ''}>{i.loan!.due ? `${i.loan!.due < today ? 'Was due' : 'Due'} ${day(i.loan!.due)}` : `Since ${day(i.loan!.since)}`}</small></span>{!guest && <button className="btn" onClick={() => change({ id: i.id, do: 'back' })}>It came back</button>}</li>)}</ul>
+          {lent.length ? <ul className="list">{lent.map((i) => <li key={i.id}><span className="grow"><b>{up(i.loan!.to)}</b> has the {i.name}<small className={i.loan!.due && i.loan!.due < today ? 'late' : ''}>{i.loan!.due ? `${i.loan!.due < today ? 'Was due' : 'Due'} ${day(i.loan!.due)}` : `Since ${day(i.loan!.since)}`}</small></span>{!guest && <button className="btn" disabled={!!changing} onClick={() => change({ id: i.id, do: 'back' })}>{changing === i.id ? 'Saving…' : 'It came back'}</button>}</li>)}</ul>
             : <p className="note">Nothing is lent out. Say “Drill Sharma ji ko di” when you give something.</p>}</section>
         {!guest && <GharScore home={s} owner={s.me.role === 'owner'} approved={s.me.approved} load={load} open={(id) => (id === 'bill' ? setAddBill(true) : id === 'family' ? document.getElementById('family')?.scrollIntoView({ behavior: 'smooth' }) : setContact(id))} />}
         {!guest && <Contacts contacts={s.contacts} edit={contact} setEdit={setContact} load={load} />}
@@ -105,8 +107,6 @@ function Unlock({ s, close, done }: { s: State; close: () => void; done: () => v
       <div className="row acts"><button className="btn main" disabled={busy || !word.trim()}>Unlock</button>{s.ai && <Mic label="Say it" busy={busy} onErr={setErr} onAudio={(b) => { const f = new FormData(); f.set('audio', b); send(f); }} />}</div></form>
     {err && <p className="err" role="alert">{err}</p>}<p className="note">Five wrong tries lock it for 15 minutes and tell the owner.{s.ai && ' “Say it” sends your voice to Sarvam to be written down. Typing keeps the word in this app.'}</p></Sheet>;
 }
-function PhotoInput({ label, onPick, main }: { label: string; onPick: (f: File) => void; main?: boolean }) { return <label className={`btn file ${main ? 'main' : ''}`}>{label}<input type="file" accept="image/*" capture="environment" onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ''; }} /></label>; }
-
 function AddPlace({ s, close, done }: { s: State; close: () => void; done: (id: string) => void }) {
   const [name, setName] = useState(''), [level, setLevel] = useState('open'), [pic, setPic] = useState<Blob | null>(null), [url, setUrl] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
@@ -146,8 +146,8 @@ function PlaceSheet({ s, p, close, load }: { s: State; p: PlaceV; close: () => v
   </Sheet>;
 }
 function Family({ s, load }: { s: State; load: () => void }) {
-  const [err, setErr] = useState(''); const go = async (b: object) => { try { await api('members', 'PATCH', b); load(); } catch (e) { setErr((e as Error).message); } };
+  const [err, setErr] = useState(''), [sure, setSure] = useState(''); const go = async (b: object) => { setErr(''); try { await api('members', 'PATCH', b); load(); } catch (e) { setErr((e as Error).message); } setSure(''); };
   return <section id="family"><div className="head"><h2>Family</h2><span>Home code <b>{s.home!.code}</b></span></div>{err && <p className="err">{err}</p>}
-    <ul className="list">{s.members.map((m) => <li key={m.id}><span className="grow"><b>{m.name}</b><small>{m.role === 'owner' ? 'Owner' : m.role === 'guest' ? 'Guest' : m.approved ? 'Can unlock with the safety word' : 'Cannot open locked things'}</small></span>{m.role === 'family' && <button className="btn" onClick={() => go({ id: m.id, approved: !m.approved })}>{m.approved ? 'Stop unlocking' : 'Allow unlocking'}</button>}{m.role !== 'owner' && <button className="link" onClick={() => go({ id: m.id, remove: true })}>Remove</button>}</li>)}</ul>
+    <ul className="list">{s.members.map((m) => <li key={m.id}><span className="grow"><b>{m.name}</b><small>{m.role === 'owner' ? 'Owner' : m.role === 'guest' ? 'Guest' : m.approved ? 'Can unlock with the safety word' : 'Cannot open locked things'}</small></span>{m.role === 'family' && <button className="btn" onClick={() => go({ id: m.id, approved: !m.approved })}>{m.approved ? 'Stop unlocking' : 'Allow unlocking'}</button>}{m.role !== 'owner' && <button className={sure === m.id ? 'btn warn' : 'link'} onClick={() => (sure === m.id ? go({ id: m.id, remove: true }) : setSure(m.id))}>{sure === m.id ? `Yes, remove ${m.name}` : 'Remove'}</button>}</li>)}</ul>
     {s.alerts.length > 0 && <><h3 style={{ marginTop: 18 }}>Recent activity</h3><ul className="list">{s.alerts.slice(0, 5).map((a) => <li key={a.at + a.text}><span className="grow">{a.text}<small>{new Date(a.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span></li>)}</ul></>}</section>;
 }
