@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { simple } from '../lib/brain';
+import { cleanRepeat, repeatFrom, whenFrom } from '../lib/when';
+
+const TODAY = '2026-12-28'; // Monday
+
+test('whenFrom reads Hindi, Hinglish and English dates with fixed today', () => {
+  const cases: [string, string | null][] = [
+    ['Jio recharge 14 January ko khatam hoga', '2027-01-14'],
+    ['Rent due on January 14', '2027-01-14'],
+    ['Gas bill 30 December ko hai', '2026-12-30'],
+    ['Insurance premium 28 December ko', '2026-12-28'],
+    ['Old date 27 December', '2027-12-27'],
+    ['14 जनवरी को रिचार्ज खत्म होगा', '2027-01-14'],
+    ['29 February yearly premium', '2028-02-29'],
+    ['31 February invalid date', null],
+    ['Bijli ka bill har mahine 10 tareekh ko', '2027-01-10'],
+    ['WiFi bill 30 tareekh ko', '2026-12-30'],
+    ['पानी का बिल हर महीने 10 तारीख को', '2027-01-10'],
+    ['Rent next month 5', '2027-01-05'],
+    ['5th of next month rent', '2027-01-05'],
+    ['किराया अगले महीने की 5 तारीख को', '2027-01-05'],
+    ['Recharge aaj kiya, 28 din ka', '2027-01-25'],
+    ['Airtel recharge 84 days plan', '2027-03-22'],
+    ['DTH bill 5 दिन में', '2027-01-02'],
+    ['Gas bill kal bharna hai', '2026-12-29'],
+    ['Electricity bill tomorrow', '2026-12-29'],
+    ['बिजली बिल कल भरना है', '2026-12-29'],
+    ['Paani ka bill parson due hai', '2026-12-30'],
+    ['Bill day after tomorrow', '2026-12-30'],
+    ['बिल परसों देना है', '2026-12-30'],
+    ['Water bill Sunday ko', '2027-01-03'],
+    ['Internet bill somvaar tak', '2027-01-04'],
+    ['बिजली बिल शुक्रवार को', '2027-01-01'],
+    ['28 din ka recharge 14 January ko khatam hoga', '2027-01-14'],
+    ['Explicit 2027-03-15 bill', '2027-03-15'],
+    ['Agla bill kab hai?', null],
+    ['no date in kalam or nikal', null],
+  ];
+  for (const [text, expected] of cases) assert.equal(whenFrom(text, TODAY), expected, text);
+});
+
+test('whenFrom handles short-month clamping for next month and tareekh', () => {
+  assert.equal(whenFrom('next month 31', '2027-01-15'), '2027-02-28');
+  assert.equal(whenFrom('31 tareekh ko', '2027-02-01'), '2027-02-28');
+  assert.equal(whenFrom('next month 31', '2028-01-10'), '2028-02-29');
+});
+
+test('repeatFrom and cleanRepeat parse valid intervals only', () => {
+  assert.deepEqual(repeatFrom('Bijli ka bill har mahine 10 tareekh ko'), { every: 1, unit: 'month' });
+  assert.deepEqual(repeatFrom('Recharge aaj kiya, 28 din ka'), { every: 28, unit: 'day' });
+  assert.deepEqual(repeatFrom('Airtel 84 din ka recharge'), { every: 84, unit: 'day' });
+  assert.deepEqual(repeatFrom('Car insurance yearly on 15 March'), { every: 1, unit: 'year' });
+  assert.deepEqual(repeatFrom('Every 3 months society bill'), { every: 3, unit: 'month' });
+  assert.deepEqual(repeatFrom('हर साल 10 जनवरी को'), { every: 1, unit: 'year' });
+  assert.equal(repeatFrom('Bill 5 din mein dena hai'), null);
+  assert.equal(repeatFrom('Jio recharge 14 January ko khatam hoga'), null);
+  assert.equal(cleanRepeat(0, 'day'), null);
+  assert.equal(cleanRepeat(366, 'day'), null);
+  assert.deepEqual(cleanRepeat(28, 'day'), { every: 28, unit: 'day' });
+  assert.equal(cleanRepeat(1, 'decade'), null);
+});
+
+test('simple understands 28+ bill and non-bill sentences in Hindi, Hinglish and English', () => {
+  type Check = {
+    text: string;
+    action: string;
+    item?: string;
+    due?: string | null;
+    repeat?: { every: number; unit: 'day' | 'month' | 'year' } | null;
+  };
+  const cases: Check[] = [
+    // Five core examples from B2
+    { text: 'Jio recharge 14 January ko khatam hoga', action: 'bill_save', item: 'Jio recharge', due: '2027-01-14', repeat: null },
+    { text: 'Bijli ka bill har mahine 10 tareekh ko', action: 'bill_save', item: 'Bijli bill', due: '2027-01-10', repeat: { every: 1, unit: 'month' } },
+    { text: 'Recharge aaj kiya, 28 din ka', action: 'bill_save', item: 'Recharge', due: '2027-01-25', repeat: { every: 28, unit: 'day' } },
+    { text: 'Agla bill kab hai?', action: 'bill_when', item: '' },
+    { text: 'Bijli ka bill kahan rakha hai?', action: 'find' },
+    // Hinglish bill_save
+    { text: 'Airtel recharge 84 din ka aaj kiya', action: 'bill_save', item: 'Airtel recharge', due: '2027-03-22', repeat: { every: 84, unit: 'day' } },
+    { text: 'WiFi bill har mahine 5 tareekh ko', action: 'bill_save', item: 'WiFi bill', due: '2027-01-05', repeat: { every: 1, unit: 'month' } },
+    { text: 'Gas bill kal bharna hai', action: 'bill_save', item: 'Gas bill', due: '2026-12-29', repeat: null },
+    { text: 'Paani ka bill parson dena hai', action: 'bill_save', item: 'Paani bill', due: '2026-12-30', repeat: null },
+    { text: 'Rent next month 5 ko dena hai', action: 'bill_save', item: 'Rent', due: '2027-01-05', repeat: null },
+    { text: 'DTH recharge Sunday ko khatam hoga', action: 'bill_save', item: 'DTH recharge', due: '2027-01-03', repeat: null },
+    { text: 'Car insurance premium har saal 15 March ko', action: 'bill_save', item: 'Car insurance premium', due: '2027-03-15', repeat: { every: 1, unit: 'year' } },
+    // English bill_save
+    { text: 'Electricity bill is due on 12 January', action: 'bill_save', item: 'Electricity bill', due: '2027-01-12', repeat: null },
+    { text: 'Broadband bill monthly on the 7th', action: 'bill_save', item: 'Broadband bill', due: '2027-01-07', repeat: { every: 1, unit: 'month' } },
+    { text: 'Health insurance premium due 30 December', action: 'bill_save', item: 'Health insurance premium', due: '2026-12-30', repeat: null },
+    { text: 'Netflix subscription renews every month 20th', action: 'bill_save', item: 'Netflix subscription', due: '2027-01-20', repeat: { every: 1, unit: 'month' } },
+    { text: 'Mobile recharge expires tomorrow', action: 'bill_save', item: 'Mobile recharge', due: '2026-12-29', repeat: null },
+    { text: 'House rent due every 3 months on 1st', action: 'bill_save', item: 'House rent', due: '2027-01-01', repeat: { every: 3, unit: 'month' } },
+    // Hindi bill_save
+    { text: 'जियो रिचार्ज 14 जनवरी को खत्म होगा', action: 'bill_save', due: '2027-01-14', repeat: null },
+    { text: 'बिजली का बिल हर महीने 10 तारीख को', action: 'bill_save', due: '2027-01-10', repeat: { every: 1, unit: 'month' } },
+    { text: 'मोबाइल रिचार्ज आज किया, 28 दिन का', action: 'bill_save', due: '2027-01-25', repeat: { every: 28, unit: 'day' } },
+    { text: 'किराया अगले महीने की 5 तारीख को', action: 'bill_save', due: '2027-01-05', repeat: null },
+    { text: 'गैस बिल कल भरना है', action: 'bill_save', due: '2026-12-29', repeat: null },
+    // bill_when in Hinglish, English and Hindi
+    { text: 'When is the next bill?', action: 'bill_when', item: '' },
+    { text: 'अगला बिल कब है?', action: 'bill_when', item: '' },
+    { text: 'Jio recharge kab khatam hoga?', action: 'bill_when', item: 'Jio recharge' },
+    { text: 'When is the electricity bill due?', action: 'bill_when', item: 'electricity bill' },
+    { text: 'बिजली का बिल कब है?', action: 'bill_when', item: 'बिजली बिल' },
+    // Paper locations and non-bill actions must NOT become bill actions
+    { text: 'Where is the electricity bill?', action: 'find' },
+    { text: 'Insurance bill drawer mein rakha hai', action: 'save' },
+  ];
+
+  for (const c of cases) {
+    const got = simple(c.text, TODAY);
+    assert.equal(got.action, c.action, `action for "${c.text}"`);
+    if (c.item !== undefined) assert.equal(got.item, c.item, `item for "${c.text}"`);
+    if (c.due !== undefined) assert.equal(got.due, c.due, `due for "${c.text}"`);
+    if (c.repeat !== undefined) assert.deepEqual(got.repeat ?? null, c.repeat, `repeat for "${c.text}"`);
+  }
+});
