@@ -47,8 +47,8 @@ The model reads the sentence. Plain code decides who may see what, which item ma
 Needs Node 20 or newer.
 
 ```
-git clone https://github.com/kushal09-11/kahan-rakha.git
-cd kahan-rakha
+git clone https://github.com/kushal09-11/sarvam-kahan-rakha-ai.git
+cd sarvam-kahan-rakha-ai
 npm install
 cp .env.example .env.local
 npm run dev
