@@ -3,7 +3,7 @@
 **Track:** Stop Procrastinating
 **In one line:** say once where you kept something, and anyone in the family can ask for it later, in their own language, and see the exact spot in a photo.
 
-Each feature below is marked **Built** or **Planned**, so this page never claims more than the code does.
+Live at https://sarvam-kahan-rakha-ai.vercel.app. Each feature below marked **Built** is in the code and works on that link. Section 7 says what has been measured and what has not.
 
 ## 1. The problem
 
@@ -50,7 +50,7 @@ Kahan Rakha does not claim to solve unclaimed insurance. The figures show what i
 A shared voice memory for the home. There are three steps:
 
 1. **Tell it.** "Insurance card almirah ki doosri drawer mein hai." You can also photograph the almirah and tap the spot.
-2. **Ask it.** "Insurance card kahan hai?" in any of 11 languages.
+2. **Ask it.** "Insurance card kahan hai?" The app offers 11 languages, and five of them have been tested so far.
 3. **See it.** The answer is spoken, and the photo opens with that spot circled.
 
 ## 3. Features
@@ -69,15 +69,16 @@ A shared voice memory for the home. There are three steps:
 - **Not here anymore** marks an old answer as wrong, for everyone in the home.
 - A photo can be retaken. The old one is deleted.
 
-### Find things in an open-shelf photo: Built
+### Find things in a shelf photo: Built
 
 - Gemma 4 suggests what it sees, such as a torch, medicines and a toolbox.
 - Each suggestion needs its own yes, because the AI will sometimes be wrong. Nothing is saved before that.
 - Photos of locked places are never sent.
 
-### Kiske paas hai? (Who has it?): Built
+### Who has it? (Kiske paas hai?): Built
 
 - "Drill Sharma ji ko di, Sunday tak" stores who, since when and until when.
+- Or tap "Lend something" and fill in the item, the person, the day they took it and the day it comes back.
 - Late items are marked. "Drill wapas aa gayi" closes the loan.
 
 ### Safety word and locks: Built
@@ -101,28 +102,34 @@ Every item and place has one of three levels:
 3. Hidden location data is removed from every photo, on the phone and again on the server.
 4. Every photo shows its date, and old answers can be corrected with one tap.
 
-### Bills and recharges, "Kab hai?": Planned
+### Bills and recharges: Built
 
-- Say "Jio recharge 14 January ko khatam hoga" or photograph a bill and confirm what was read.
-- Ask "Agla bill kab hai?" and hear the next one. A list shows what is due soon and what is late.
+- Say "Jio recharge 14 January ko khatam hoga", fill in a short form, or photograph a bill and check what was read.
+- Ask "Agla bill kab hai?" and hear the next one. The list shows late bills first, then what is due soon.
 - Repeating bills move to their next date once marked done.
+- A bill can go into the phone's calendar, with a reminder the day before.
+- A bill can be open, family only or locked. A locked bill shows only its name.
 - Code works out the dates, not the AI. The app never pays anything and never stores card or account numbers.
 
-### Ghar Score: Planned
+### Ghar Score: Built
 
-A score out of 10 for how ready the home is, with one small task a day to raise it. Fixed rules decide it, not the AI, so the family can see exactly why it changed.
+A score out of 10 for how ready the home is, with one next task to raise it. Fixed rules decide it, not the AI, so the family can see exactly why it changed.
 
 | Ready when | Points |
 | --- | --- |
 | The insurance card has a saved place | 2 |
-| Bills and recharges have dates | 2 |
-| A safety word is set and a second phone is approved | 2 |
-| ID papers have a saved place | 1 |
-| Regular medicines have a saved place | 1 |
+| At least one unpaid bill or recharge has a date | 2 |
+| A second family phone is approved to open locked things | 2 |
+| At least one ID paper has a saved place | 1 |
+| The medicines have a saved place | 1 |
 | The insurer's helpline is saved | 1 |
 | An emergency contact is saved | 1 |
 
-The score stays inside the home. It is not shared or compared with other families.
+The score stays inside the home, and guests don't see it. It is not shared or compared with other families.
+
+### Important numbers: Built
+
+The insurer's helpline and one emergency contact, each with a Call button. Family only.
 
 ## 4. One example, start to finish
 
@@ -137,9 +144,9 @@ The score stays inside the home. It is not shared or compared with other familie
 | Step | Product | Why it matters here |
 | --- | --- | --- |
 | Hearing the sentence | Saaras v4 | Family speech mixes languages in one sentence |
-| Understanding it | Sarvam 105B | Turns free speech into action, item, place, person and date |
-| Seeing an open shelf | Gemma 4 on Sarvam | Saves typing the first ten items |
-| Answering in the listener's language | Sarvam Translate | The person who saved it and the person asking may use different languages |
+| Understanding it | Sarvam 105B | Turns free speech into action, item, place, person, date and repeat |
+| Seeing a shelf or a bill | Gemma 4 on Sarvam | Saves typing the first items, and a bill's name and date |
+| Names in the listener's language | Sarvam Translate | The person who saved it and the person asking may use different languages |
 | Speaking the answer | Bulbul v4 Flash | Works for people who do not read easily |
 
 Without voice in Indian languages, this would be another notes app that only one person fills in.
@@ -153,19 +160,21 @@ Without voice in Indian languages, this would be another notes app that only one
 
 ## 7. How we will know it works
 
-These are targets, not results. None has been measured yet.
-
-| Check | Target |
-| --- | --- |
-| 50 spoken questions in five languages, 10 about things never saved | 45 right, and no invented places |
-| Time from tapping the mic to the answer on screen | Under 5 seconds on mobile data |
-| Attempts to see a locked item without the word | None succeed |
-| A first-time user saves and finds one item without help | Under 2 minutes |
+| Check | Target | Result on 28 December 2026 |
+| --- | --- | --- |
+| 50 questions in five languages, 10 about things never saved | 45 right, and no invented places | **Typed: 50 right, no invented places** ([details](TEST_RESULTS.md)). Spoken by a computer voice, 88 sentences in 11 languages: 85 right. Spoken by real people: not measured yet |
+| Time from tapping the mic to the answer on screen | Under 5 seconds on mobile data | Not measured yet. Typed questions took 1.07 seconds on average |
+| Attempts to see a locked item without the word | None succeed | **None succeeded, 9 of 9 checks passed** ([details](SECURITY_CHECKS.md)) |
+| A first-time user saves and finds one item without help | Under 2 minutes | Not measured yet |
 
 ## 8. Known limits
 
 - An answer is only as good as the last thing the family said. The date and "Not here anymore" help, but the app cannot see inside the cupboard.
 - What you speak, and what you type in the Ask box, goes to Sarvam. That includes a spoken safety word. Typed safety words do not leave the app.
-- Locked answers are shown in English only, because they are not sent for translation.
+- The translations have not been checked by native speakers.
+- Names inside a locked answer are translated only if the app's own word list has them. The rest stay as typed, because they are never sent out.
+- People's names stay in the letters they were typed in. The date picker follows the browser's language, not the app's.
+- Speech can be misheard. A safety word heard wrongly is refused, so say it again or type it.
+- The app does not send reminders itself. The calendar file does that, for the next date only.
 - The safety word cannot be recovered if it is lost.
 - The app needs internet.

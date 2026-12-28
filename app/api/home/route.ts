@@ -3,13 +3,15 @@ import { viewFor, weakWord } from '@/lib/lock';
 import { isLang } from '@/lib/langs';
 import { newHome } from '@/lib/make';
 import { signIn, signOut, who } from '@/lib/session';
+import { missing, openNames, remembered } from '@/lib/local';
 import { hasKey } from '@/lib/sarvam';
 import { createHome, updateHome } from '@/lib/store';
 /** What this phone may see right now. */
 export const GET = route(async () => {
   const w = await who(); if (!w) return ok({ home: null });
   const { home: h, me, access, until } = w, owner = me.role === 'owner';
-  return ok({ ai: hasKey(), home: { name: h.name, code: owner ? h.code : null, demo: h.demo }, me, until, ...viewFor(h, access), contacts: me.role === 'guest' ? [] : h.contacts ?? [],
+  const names = openNames(h, access), words = remembered(h, me.lang, names);
+  return ok({ words, untranslated: hasKey() ? missing(names, me.lang, words).length : 0, ai: hasKey(), home: { name: h.name, code: owner ? h.code : null, demo: h.demo }, me, until, ...viewFor(h, access), contacts: me.role === 'guest' ? [] : h.contacts ?? [],
     members: owner ? h.members : [], alerts: owner ? h.alerts : [] });
 });
 export const POST = route(async (req) => {

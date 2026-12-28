@@ -6,7 +6,8 @@ import { addDays, dueFrom, isBillDate, isDate, nextDue, todayIST } from '../lib/
 import { sameSite } from '../lib/http';
 import { billCalendar } from '../lib/ics';
 import { cleanJpeg } from '../lib/jpeg';
-import { checkSecret, isBlocked, noteTry, photoLevel, soundKey, viewFor, weakWord } from '../lib/lock';
+import { speechKey } from '../lib/sound';
+import { checkSecret, hash, isBlocked, noteTry, photoLevel, soundKey, viewFor, weakWord } from '../lib/lock';
 import { newHome } from '../lib/make';
 import { latest } from '../lib/latest';
 import { findItems } from '../lib/match';
@@ -214,6 +215,29 @@ test('a home saved before bills existed still works', () => {
 test('refuses secrets and valuables', () => {
   for (const t of ['ATM pin 4321 hai', 'mera password abc', 'card 4111 1111 1111 1111', 'cash almirah mein hai', 'gehne locker mein hain']) assert.ok(refuse(t), t);
   for (const t of ['passport almirah mein hai', 'safety pin drawer mein hai', 'insurance card blue file']) assert.equal(refuse(t), null, t);
+});
+test('days and weekdays in every language', () => {
+  for (const s of ['I gave the scissors to Raju for five days', 'कैंची राजू को पाँच दिन के लिए दी', 'আমি Raju-কে 5 দিনের জন্য কাঁচি দিয়েছি', 'મેં રાજુને 5 દિવસ માટે કાતર આપી છે', 'ನಾನು Raju-ಗೆ 5 ದಿನಕ್ಕೆ ಕತ್ತರಿ ಕೊಟ್ಟಿದ್ದೇನೆ', 'ഞാൻ രാജുവിന് 5 ദിവസത്തേക്ക് കത്രിക കൊടുത്തു', 'मी राजूला ५ दिवसांसाठी कात्री दिली आहे', 'ମୁଁ Raju-କୁ 5 ଦିନ ପାଇଁ କଇଁଚି ଦେଇଛି', 'ਮੈਂ ਰਾਜੂ ਨੂੰ 5 ਦਿਨਾਂ ਲਈ ਕੈਂਚੀ ਦਿੱਤੀ ਹੈ', 'நான் Raju-வுக்கு 5 நாளைக்கு கத்தரிக்கோல் கொடுத்தேன்', 'నేను రాజుకు ఐదు రోజులకు కత్తెర ఇచ్చాను'])
+    assert.equal(dueFrom(s, '2026-12-28'), '2027-01-02', s);
+  for (const s of ['Sunday tak', 'रविवार तक', 'রবিবার পর্যন্ত', 'રવિવાર સુધી', 'ಭಾನುವಾರದವರೆಗೆ', 'ഞായറാഴ്ച വരെ', 'ରବିବାର ପର୍ଯ୍ୟନ୍ତ', 'ਐਤਵਾਰ ਤੱਕ', 'ஞாயிற்றுக்கிழமை வரை', 'ఆదివారం వరకు']) assert.equal(dueFrom(s, '2026-12-28'), '2027-01-03', s);
+  assert.equal(dueFrom('one week', '2026-12-28'), '2027-01-04'); assert.equal(dueFrom('do hafte ke liye', '2026-12-28'), '2027-01-11'); assert.equal(dueFrom('drill Sharma ji ko di', '2026-12-28'), null); assert.equal(dueFrom('gave it to Dinesh', '2026-12-28'), null);
+});
+test('current bill and light bill mean the electricity bill', () => {
+  const h = home(), me = h.members[0]; h.bills = [{ id: 'e', name: 'electricity bill', due: '2027-01-01', repeat: null, level: 'family', lastDone: null }, { id: 'w', name: 'water bill', due: '2027-01-05', repeat: null, level: 'family', lastDone: null }];
+  const q = (action: 'bill_when' | 'bill_save', item: string, due: string | null = null) => act(h, me, shut, { action, item, names: [], place: '', person: '', due, repeat: null });
+  for (const n of ['current bill', 'light bill', 'Electric bill', 'bijli ka bill', 'बिजली का बिल']) assert.equal(q('bill_when', n).itemId, 'e', n);
+  assert.equal(q('bill_when', 'paani ka bill').itemId, 'w'); assert.equal(q('bill_when', 'gas bill').kind, 'none');
+  q('bill_save', 'current bill', '2027-02-01'); assert.equal(h.bills!.length, 2, 'updated, not added twice'); assert.equal(h.bills![0].due, '2027-02-01');
+});
+test('a safety word typed in any script opens when it is said', () => {
+  // Second word of each pair: what Sarvam wrote for that word when it was spoken.
+  const pairs = [['नीला हाथी', 'Neela Haathi.'], ['लाल कुर्सी', 'Laal kursi.'], ['নীল হাতি', 'Neel hati.'], ['વાદળી હાથી', 'Vaadali Haathi.'], ['લાલ ખુરશી', 'Laal khurshi.'], ['ನೀಲಿ ಆನೆ', 'Neeli Aane.'], ['ಕೆಂಪು ಕುರ್ಚಿ', 'Kempu kurchi.'], ['നീല ആന', 'Neela aana.'], ['ചുവന്ന കസേര', 'Chuvanna kasera.'], ['निळा हत्ती', 'Nila hatti.'], ['लाल खुर्ची', 'Laal khurchi.'],
+    ['ନୀଳ ହାତୀ', 'Neelo hathi.'], ['ଲାଲ ଚୌକି', 'Lal Chowki.'], ['ਨੀਲਾ ਹਾਥੀ', 'Neela hati.'], ['நீல யானை', 'Neela yaanai.'], ['சிவப்பு நாற்காலி', 'Sivappu naarkali.'], ['నీలం ఏనుగు', 'Neelamenugu.'], ['ఎర్ర కుర్చీ', 'Errakurchi.'], ['ਕਾਲਾ ਘੋੜਾ', 'Kala ghora.'], ['কালো ঘোড়া', 'Kalo ghora.'], ['blue elephant', 'Blue elephant.']];
+  const homes = pairs.map(([word]) => { assert.equal(weakWord(word), null, word); return newHome({ name: 'a', owner: 'b', lang: 'hi-IN', pin: '1234', word }); });
+  pairs.forEach(([typed, said], i) => { assert.ok(checkSecret(homes[i], said), `${typed} said as ${said}`); assert.ok(checkSecret(homes[i], typed), typed); });
+  const keys = new Set(pairs.map(([, said]) => speechKey(said))); for (const [i, [typed]] of pairs.entries()) for (const [, said] of pairs) if (speechKey(said) !== speechKey(typed)) assert.ok(!checkSecret(homes[i], said), `${said} must not open ${typed}`);
+  assert.ok(keys.size >= 14, String(keys.size));
+  const old = { ...homes[0], wordHash: hash(soundKey('neela hathi')) }; assert.ok(checkSecret(old, 'Neela Haathi'), 'homes made earlier still open');
 });
 test('dates', () => { assert.equal(dueFrom('5 din mein', '2026-12-28'), '2027-01-02'); assert.equal(addDays('2026-12-31', 1), '2027-01-01'); assert.ok(!isDate('2026-02-30')); });
 test('photo cleaning removes location data and anything after the picture', () => {

@@ -1,11 +1,12 @@
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { latin, speechKey } from './sound';
 import type { Access, Bill, Fails, Home, Item, Level, Place } from './types';
 
 export const MAX_TRIES = 5;
 export const LOCK_MS = 15 * 60_000;
 export const UNLOCK_MS = 5 * 60_000;
 
-/** "Neela Haathi", "neelaa hathi" and "nila hati" give one key, so speech spelling does not matter. */
+/** The first key this app used. Homes made with it still open. "Neela Haathi", "neelaa hathi" and "nila hati" give one key, so speech spelling does not matter. */
 export function soundKey(s: string): string {
   return s.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, (m) => (/[\u0300-\u036f]/.test(m) ? '' : m))
     .replace(/[^\p{L}\p{M}\p{N}]/gu, '')
@@ -24,11 +25,12 @@ export function matches(secret: string, stored: string | null): boolean {
 /** Returns a reason when the word is too easy, or null when it is fine. */
 export function weakWord(w: string): string | null {
   if (w.trim().split(/\s+/).length < 2) return 'Use at least two words, such as an animal and a colour.';
-  if (soundKey(w).length < 7) return 'Use a slightly longer safety word.';
+  // Counted word by word, so "നീല ആന" is not shortened where the words meet.
+  if (w.trim().split(/\s+/).map((x) => soundKey(latin(x))).join('').length < 7 || speechKey(w).length < 4) return 'Use a slightly longer safety word.';
   return null;
 }
 export const checkSecret = (home: Home, said: string) =>
-  matches(soundKey(said), home.wordHash) || (/^\d{6}$/.test(said.trim()) && matches(said.trim(), home.codeHash));
+  matches(speechKey(said), home.wordHash) || matches(soundKey(said), home.wordHash) || (/^\d{6}$/.test(said.trim()) && matches(said.trim(), home.codeHash));
 
 export function noteTry(f: Fails, ok: boolean, now = Date.now()): Fails {
   if (ok) return { count: 0, until: 0 };

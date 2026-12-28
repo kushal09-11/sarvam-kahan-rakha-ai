@@ -31,4 +31,3 @@ export async function record(maxMs = 25_000): Promise<Rec> {
   const done = new Promise<Blob>((ok) => { m.ondataavailable = (e) => parts.push(e.data); m.onstop = () => { clearTimeout(t); s.getTracks().forEach((x) => x.stop()); ok(new Blob(parts, { type: (type ?? m.mimeType).split(';')[0] })); }; });
   m.start(); const t = setTimeout(stop, maxMs); return { stop, done };
 }
-export const day = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' });

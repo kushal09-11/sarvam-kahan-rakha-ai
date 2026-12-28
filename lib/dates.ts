@@ -25,17 +25,27 @@ export function nextDue(b: Pick<Bill, 'due' | 'repeat' | 'day'>, today = todayIS
     if (d >= today) return d;
   }
 }
-const WEEK: [RegExp, number][] = [
-  [/sunday|itvaar|itwar|ravivaar|रविवार|इतवार/i, 0], [/monday|somvaar|somwar|सोमवार/i, 1], [/tuesday|mangalvaar|mangalwar|मंगलवार/i, 2],
-  [/wednesday|budhvaar|budhwar|बुधवार/i, 3], [/thursday|guruvaar|guruwar|गुरुवार/i, 4], [/friday|shukravaar|shukrawar|शुक्रवार/i, 5], [/saturday|shanivaar|shaniwar|शनिवार/i, 6],
+// Sunday first. Hindi, English and the other nine languages of the app.
+const WEEK = [
+  /sunday|itvaar|itwar|ravivaar|रविवार|इतवार|রবিবার|રવિવાર|ಭಾನುವಾರ|ഞായറാഴ്ച|ରବିବାର|ਐਤਵਾਰ|ஞாயிறு|ஞாயிற்று|ఆదివారం/i,
+  /monday|somvaar|somwar|सोमवार|সোমবার|સોમવાર|ಸೋಮವಾರ|തിങ്കളാഴ്ച|ସୋମବାର|ਸੋਮਵਾਰ|திங்கள்|திங்கட்|సోమవారం/i,
+  /tuesday|mangalvaar|mangalwar|मंगळवार|मंगलवार|মঙ্গলবার|મંગળવાર|ಮಂಗಳವಾರ|ചൊവ്വാഴ്ച|ମଙ୍ଗଳବାର|ਮੰਗਲਵਾਰ|செவ்வாய்|మంగళవారం/i,
+  /wednesday|budhvaar|budhwar|बुधवार|বুধবার|બુધવાર|ಬುಧವಾರ|ബുധനാഴ്ച|ବୁଧବାର|ਬੁੱਧਵਾਰ|புதன்|బుధవారం/i,
+  /thursday|guruvaar|guruwar|गुरुवार|गुरूवार|বৃহস্পতিবার|ગુરુવાર|ಗುರುವಾರ|വ്യാഴാഴ്ച|ଗୁରୁବାର|ਵੀਰਵਾਰ|வியாழன்|வியாழக்|గురువారం/i,
+  /friday|shukravaar|shukrawar|शुक्रवार|শুক্রবার|શુક્રવાર|ಶುಕ್ರವಾರ|വെള്ളിയാഴ്ച|ଶୁକ୍ରବାର|ਸ਼ੁੱਕਰਵਾਰ|வெள்ளி|శుక్రవారం/i,
+  /saturday|shanivaar|shaniwar|शनिवार|শনিবার|શનિવાર|ಶನಿವಾರ|ശനിയാഴ്ച|ଶନିବାର|ਸ਼ਨੀਵਾਰ|சனி|శనివారం/i,
 ];
-/** Finds a due date in speech without AI: "5 din", "in 3 days", "Sunday tak". */
+// 1 to 10, as people say them.
+const NUMBERS = ['one|ek|एक|এক|એક|ಒಂದು|ഒരു|ଏକ|ਇੱਕ|ஒரு|ஒன்று|ఒక|ఒకటి', 'two|do|दो|दोन|দুই|দু|બે|ಎರಡು|രണ്ട്|ଦୁଇ|ਦੋ|இரண்டு|ரெண்டு|రెండు', 'three|teen|tin|तीन|তিন|ત્રણ|ಮೂರು|മൂന്ന്|ତିନି|ਤਿੰਨ|மூன்று|మూడు',
+  'four|chaar|char|चार|চার|ચાર|ನಾಲ್ಕು|നാല്|ଚାରି|ਚਾਰ|நான்கு|நாலு|నాలుగు', 'five|paanch|panch|पाँच|पांच|पाच|পাঁচ|પાંચ|ಐದು|അഞ്ച്|ପାଞ୍ଚ|ਪੰਜ|ஐந்து|அஞ்சு|ఐదు', 'six|chhe|chhah|cheh|छह|छः|छे|सहा|ছয়|ছয়|છ|ಆರು|ആറ്|ଛଅ|ਛੇ|ஆறு|ఆరు',
+  'seven|saat|सात|সাত|સાત|ಏಳು|ഏഴ്|ସାତ|ਸੱਤ|ஏழு|ఏడు', 'eight|aath|आठ|আট|આઠ|ಎಂಟು|എട്ട്|ଆଠ|ਅੱਠ|எட்டு|ఎనిమిది', 'nine|nau|नौ|नऊ|নয়|নয়|નવ|ಒಂಬತ್ತು|ഒമ്പത്|ନଅ|ਨੌਂ|ஒன்பது|తొమ్మిది', 'ten|das|दस|दहा|দশ|દસ|ಹತ್ತು|പത്ത്|ଦଶ|ਦਸ|பத்து|పది'];
+const DAYS = 'days?|din|दिन|दिवस|দিন|દિવસ|ದಿನ|ദിവസ|ଦିନ|ਦਿਨ|நாள|நாட்|రోజు', WEEKS = 'weeks?|haft[ae]|हफ़्त|हफ्त|सप्ताह|आठवड|সপ্তাহ|અઠવાડિ|ವಾರ(?![\\p{L}])|ആഴ്ചത്തേ|ସପ୍ତାହ|ਹਫ਼ਤ|ਹਫਤ|வார|వార(?!ం)';
+const COUNT = new RegExp(`(?<![\\p{L}\\p{N}])(?:(\\d{1,3})|${NUMBERS.map((w) => `(${w})`).join('|')})\\s*(?:(${DAYS})|(?:${WEEKS}))`, 'iu');
+/** Finds a due date in speech without AI: "5 din", "for five days", "Sunday tak", in any language of the app. */
 export function dueFrom(text: string, today = todayIST()): string | null {
-  const n = text.match(/(\d{1,3})\s*(din|days?|दिन)/i);
-  if (n) return addDays(today, Number(n[1]));
-  for (const [re, d] of WEEK) if (re.test(text)) {
-    const now = new Date(today + 'T00:00:00Z').getUTCDay();
-    return addDays(today, ((d - now + 7) % 7) || 7);
-  }
-  return null;
+  // Indian digits, such as ५, sit at the same spot in every script's block.
+  const m = text.replace(/\p{Nd}/gu, (c) => (c < '~' ? c : String((c.codePointAt(0)! - 6) & 15))).match(COUNT);
+  if (m) { const n = m[1] ? Number(m[1]) : m.slice(2, 12).findIndex(Boolean) + 1; return addDays(today, n * (m[12] ? 1 : 7)); }
+  const d = WEEK.findIndex((re) => re.test(text)); if (d < 0) return null;
+  return addDays(today, ((d - new Date(today + 'T00:00:00Z').getUTCDay() + 7) % 7) || 7);
 }
