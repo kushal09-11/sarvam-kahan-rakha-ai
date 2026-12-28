@@ -1,16 +1,20 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LANGS } from '@/lib/langs';
+import type { SeenBill } from '@/lib/lock';
 import type { Item, Level, Member, Pin } from '@/lib/types';
+import { Bills } from './bills';
 import { api, day, shrink } from './client';
 import { LevelPick, LockIcon, Mic, Photo, Sheet } from './parts';
 import { Welcome } from './welcome';
 
 type Seen = (Item & { hidden: false }) | { id: string; name: string; level: Level; hidden: true };
 type PlaceV = { id: string; name: string; level: Level; photo: string | null; photoAt: string | null; photoLocked: boolean; noAi: boolean };
-type State = { ai: boolean; home: { name: string; code: string | null; demo: boolean } | null; me: Member; until: number; items: Seen[]; places: PlaceV[]; members: Member[]; alerts: { at: string; text: string }[] };
+type State = { ai: boolean; home: { name: string; code: string | null; demo: boolean } | null; me: Member; until: number; items: Seen[]; bills: SeenBill[]; places: PlaceV[]; members: Member[]; alerts: { at: string; text: string }[] };
 type Ans = { kind: string; text: string; lang: string; itemId?: string; placeId?: string | null; pin?: Pin | null; choices?: { id: string; name: string }[]; hush?: boolean };
 type Req = { text?: string; itemId?: string };
+/** Locked bills go back to a name only, even when the phone has no internet to reload. */
+const shutBill = (b: SeenBill): SeenBill => (b.level === 'locked' ? { id: b.id, name: b.name, level: b.level, hidden: true } : b);
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function App() {
@@ -22,7 +26,7 @@ export default function App() {
   const load = useCallback(async () => { try { setS(await api<State>('home')); } catch (e) { setErr((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
   // When the five minutes end, the locked picture leaves the screen too.
-  useEffect(() => { if (!s?.until) return; const t = setTimeout(() => { setAns((a) => (a?.hush ? null : a)); setPlaceId(null); load(); }, Math.max(0, s.until - Date.now()) + 300); return () => clearTimeout(t); }, [s?.until, load]);
+  useEffect(() => { if (!s?.until) return; const t = setTimeout(() => { setAns((a) => (a?.hush ? null : a)); setPlaceId(null); setS((x) => x && { ...x, bills: x.bills.map(shutBill) }); load(); }, Math.max(0, s.until - Date.now()) + 300); return () => clearTimeout(t); }, [s?.until, load]);
 
   const say = async (a: Ans) => { if (!s?.ai || a.hush) return; try { const { mp3 } = await api('speak', 'POST', { text: a.text, lang: a.lang }); if (!mp3) return; (sound.current ??= new Audio()).src = `data:audio/mpeg;base64,${mp3}`; await sound.current.play(); } catch { /* The answer is already on the screen. */ } };
   const ask = async (q: Req) => {
@@ -71,6 +75,7 @@ export default function App() {
         <section><div className="head"><h2>Places</h2>{!guest && <button className="btn" onClick={() => setAdding(true)}>Add a photo</button>}</div>
           {s.places.length ? <div className="places">{s.places.map((p) => <button className="place" key={p.id} onClick={() => (p.photoLocked || p.name === 'Locked place' ? setUnlock({}) : setPlaceId(p.id))}><span className="pic">{p.photo ? <img src={`/api/photo/${p.photo}`} alt="" loading="lazy" /> : p.photoLocked ? <LockIcon /> : null}</span>{p.name}<small>{p.photo ? `Photo from ${day(p.photoAt!)}` : p.photoLocked ? 'Photo is locked' : 'No photo'}</small></button>)}</div>
             : <p className="note">Take a photo of an almirah or shelf, then tap where each thing is kept.</p>}</section>
+        <Bills bills={s.bills} guest={guest} approved={s.me.approved} today={today} load={load} unlock={() => setUnlock({})} />
         <section><div className="head"><h2>Who has it?</h2></div>
           {lent.length ? <ul className="list">{lent.map((i) => <li key={i.id}><span className="grow"><b>{up(i.loan!.to)}</b> has the {i.name}<small className={i.loan!.due && i.loan!.due < today ? 'late' : ''}>{i.loan!.due ? `${i.loan!.due < today ? 'Was due' : 'Due'} ${day(i.loan!.due)}` : `Since ${day(i.loan!.since)}`}</small></span>{!guest && <button className="btn" onClick={() => change({ id: i.id, do: 'back' })}>It came back</button>}</li>)}</ul>
             : <p className="note">Nothing is lent out. Say “Drill Sharma ji ko di” when you give something.</p>}</section>

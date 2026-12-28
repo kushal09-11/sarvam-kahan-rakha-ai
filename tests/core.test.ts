@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { act, putItem } from '../lib/act';
 import { refuse, simple, type Meaning } from '../lib/brain';
 import { addDays, dueFrom, isBillDate, isDate, nextDue, todayIST } from '../lib/dates';
+import { billCalendar } from '../lib/ics';
 import { cleanJpeg } from '../lib/jpeg';
 import { checkSecret, isBlocked, noteTry, photoLevel, soundKey, viewFor, weakWord } from '../lib/lock';
 import { newHome } from '../lib/make';
@@ -137,6 +138,12 @@ test('saving a bill by voice asks for what is missing and updates the same bill'
   h.bills![0].lastDone = NOW; save('jio recharge', { due: '2027-02-14' });
   assert.equal(h.bills!.length, 1); assert.deepEqual({ ...h.bills![0], id: '' }, { id: '', name: 'Jio recharge', due: '2027-02-14', repeat: { every: 28, unit: 'day' }, level: 'family', lastDone: null, day: 14 });
   h.bills = Array.from({ length: 100 }, (_, i) => bill(`b${i}`, 1)); assert.match(save('new one', { due: '2027-02-14' }).text, /already has 100/); assert.equal(h.bills.length, 100);
+});
+test('a calendar file is all day, reminds the day before and keeps lines short', () => {
+  const out = billCalendar({ id: 'x', name: 'बिजली का बिल, '.repeat(4) + 'a;b\nEND:VEVENT', due: '2026-12-31' }, new Date('2026-12-28T06:00:00.000Z')), lines = out.split('\r\n');
+  for (const l of ['DTSTART;VALUE=DATE:20261231', 'DTEND;VALUE=DATE:20270101', 'TRIGGER:-PT15H', 'DTSTAMP:20261228T060000Z']) assert.ok(lines.includes(l), l);
+  assert.ok(lines.every((l) => Buffer.byteLength(l) <= 75)); assert.equal(lines.filter((l) => l === 'END:VEVENT').length, 1);
+  assert.match(out.replace(/\r\n /g, ''), /SUMMARY:बिजली का बिल\\, .*a\\;b END:VEVENT due\r\n/);
 });
 test('a home saved before bills existed still works', () => {
   const h = filled(); delete h.bills; assert.deepEqual(viewFor(h, open).bills, []);
