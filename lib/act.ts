@@ -126,5 +126,5 @@ export function act(h: Home, me: Member, a: Access, m: Meaning, spot: Spot = {})
   }
   if (m.action === 'returned') { hit.loan = null; return { kind: 'saved', itemId: hit.id, placeId: hit.placeId, pin: hit.pin, hush: hit.level === 'locked', text: `Noted as returned: ${hit.name}. Its usual place: ${placeOf(h, hit)}.` }; }
   hit.missing = true;
-  return { kind: 'saved', itemId: hit.id, text: `Noted: ${hit.name}, not there anymore. Tell me the new place when you find it.` };
+  return { kind: 'saved', itemId: hit.id, hush: hit.level === 'locked', text: `Noted: ${hit.name}, not there anymore. Tell me the new place when you find it.` };
 }

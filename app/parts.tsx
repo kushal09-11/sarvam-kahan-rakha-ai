@@ -25,4 +25,5 @@ export function LevelPick({ value, set, noLock }: { value: string; set: (v: stri
   return <fieldset><legend>Who can see it?</legend>{([['open', 'Everyone in the home, guests too'], ['family', 'Family only'], ['locked', 'Locked. Needs the safety word']] as const).map(([v, t]) =>
     <label className="pick" key={v}><input type="radio" name="level" checked={value === v} disabled={v === 'locked' && noLock} onChange={() => set(v)} />{t}</label>)}{noLock && <p className="note">The owner has to approve this phone before it can lock things.</p>}</fieldset>;
 }
+export function PhotoInput({ label, onPick, main, busy }: { label: string; onPick: (f: File) => void; main?: boolean; busy?: boolean }) { return <label className={`btn file ${main ? 'main' : ''}`} aria-disabled={busy}>{label}<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ''; }} /></label>; }
 export function Photo({ id, children, alt }: { id: string; children?: ReactNode; alt: string }) { return <span className="fit"><img src={`/api/photo/${id}`} alt={alt} />{children}</span>; }

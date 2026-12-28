@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { act, putItem } from '../lib/act';
 import { refuse, simple, type Meaning } from '../lib/brain';
 import { addDays, dueFrom, isBillDate, isDate, nextDue, todayIST } from '../lib/dates';
+import { sameSite } from '../lib/http';
 import { billCalendar } from '../lib/ics';
 import { cleanJpeg } from '../lib/jpeg';
 import { checkSecret, isBlocked, noteTry, photoLevel, soundKey, viewFor, weakWord } from '../lib/lock';
@@ -78,6 +79,13 @@ test('not here anymore, moving, lending and returning', () => {
   go('charger yahan nahi hai'); assert.match(go('charger kahan hai').text, /not there anymore/);
   go('charger is in the blue bag'); assert.match(go('charger kahan hai').text, /blue bag/); assert.equal(h.items.length, 2, 'moved, not copied');
   go('charger Raju ko diya'); assert.match(go('charger kahan hai').text, /Raju has the charger/); go('charger wapas aa gaya'); assert.equal(h.items[1].loan, null);
+});
+test('marking a locked item as missing is never read aloud', () => {
+  const h = filled(), me = h.members[0]; assert.equal(act(h, me, open, simple('passport is not there anymore')).hush, true); assert.equal(h.items.find((i) => i.name === 'passport')!.missing, true);
+  assert.ok(!act(h, me, open, simple('torch is not there anymore')).hush);
+});
+test('only our own address may send changes', () => {
+  assert.ok(sameSite('https://home.example', 'home.example')); for (const o of ['null', '', 'https://evil.example', 'https://home.example.evil.example', 'home.example']) assert.ok(!sameSite(o, 'home.example'), o);
 });
 test('bill actions leave every item unchanged', () => {
   const h = filled(), before = JSON.stringify(h.items);
