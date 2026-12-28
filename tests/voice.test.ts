@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanBillPhoto, simple } from '../lib/brain';
 import { findItems, flat, allNames } from '../lib/match';
+import { clarifyForTranslate } from '../lib/sarvam';
 import { cleanRepeat, repeatFrom, whenFrom } from '../lib/when';
 import { WORDS } from '../lib/words';
 
@@ -213,4 +214,23 @@ test('findItems matches across all 11 languages and asks instead of guessing on 
   const haveTorch = new Set(allNames(['torch']));
   assert.ok(allNames(['Flashlight']).some((n) => haveTorch.has(n)));
   assert.ok(!allNames(['Tea box']).some((n) => haveTorch.has(n)));
+});
+
+test('clarifyForTranslate disambiguates torch, drill and loan phrasing', () => {
+  assert.equal(
+    clarifyForTranslate('Look for the torch here: top shelf, left side, Kitchen shelf.'),
+    'Find the flashlight here: top shelf, left side, Kitchen shelf.',
+  );
+  assert.equal(
+    clarifyForTranslate('Verma ji has the drill, since 22 December. It is due back on 29 December.'),
+    'Verma ji has borrowed the drill machine, since 22 December. It is due back on 29 December.',
+  );
+  assert.equal(
+    clarifyForTranslate('Verma ji has the drill machine, since 22 December.'),
+    'Verma ji has borrowed the drill machine, since 22 December.',
+  );
+  assert.equal(
+    clarifyForTranslate('Electricity bill is due on 1 January.'),
+    'Electricity bill is due on 1 January.',
+  );
 });
