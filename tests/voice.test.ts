@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanBillPhoto, simple } from '../lib/brain';
+import { cleanBillPhoto, fixItemFromKnown, simple } from '../lib/brain';
 import { findItems, flat, allNames } from '../lib/match';
 import { clarifyForTranslate } from '../lib/sarvam';
-import { cleanRepeat, repeatFrom, whenFrom } from '../lib/when';
+import { cleanRepeat, dayOfMonthFrom, repeatFrom, whenFrom } from '../lib/when';
 import { WORDS } from '../lib/words';
 
 const TODAY = '2026-12-28'; // Monday
@@ -233,4 +233,51 @@ test('clarifyForTranslate disambiguates torch, drill and loan phrasing', () => {
     clarifyForTranslate('Electricity bill is due on 1 January.'),
     'Electricity bill is due on 1 January.',
   );
+});
+
+test('dayOfMonthFrom preserves 31st even when next due lands in February', () => {
+  assert.equal(dayOfMonthFrom('Bijli ka bill har mahine 31 tareekh ko'), 31);
+  assert.equal(whenFrom('Bijli ka bill har mahine 31 tareekh ko', '2027-02-01'), '2027-02-28');
+  const s = simple('Bijli ka bill har mahine 31 tareekh ko', '2027-02-01');
+  assert.equal(s.action, 'bill_save');
+  assert.equal(s.due, '2027-02-28');
+  assert.equal(s.day, 31);
+  assert.deepEqual(s.repeat, { every: 1, unit: 'month' });
+});
+
+test('whenFrom and repeatFrom understand all 11 app languages and Indic digits', () => {
+  const cases: [string, string][] = [
+    ['১৪ জানুয়ারি রিচার্জ', '2027-01-14'],           // Bengali + Indic digits
+    ['আগামীকাল বিল দিতে হবে', '2026-12-29'],          // Bengali tomorrow
+    ['পরশু বিল', '2026-12-30'],                       // Bengali day after tomorrow
+    ['14 ஜனவரி ரீசார்ஜ்', '2027-01-14'],               // Tamil
+    ['நாளை பில்', '2026-12-29'],                      // Tamil tomorrow
+    ['நாளை மறுநாள் பில்', '2026-12-30'],              // Tamil day after tomorrow
+    ['14 జనవరి రీఛార్జ్', '2027-01-14'],              // Telugu
+    ['రేపు బిల్లు', '2026-12-29'],                    // Telugu tomorrow
+    ['ఎల్లుండి బిల్లు', '2026-12-30'],                // Telugu day after tomorrow
+    ['उद्या बिल भरायचे', '2026-12-29'],               // Marathi tomorrow
+    ['परवा बिल', '2026-12-30'],                       // Marathi day after tomorrow
+    ['આવતીકાલે બિલ', '2026-12-29'],                   // Gujarati tomorrow
+    ['14 જાન્યુઆરી બિલ', '2027-01-14'],               // Gujarati month
+    ['ನಾಳೆ ಬಿಲ್', '2026-12-29'],                      // Kannada tomorrow
+    ['നാളെ ബിൽ', '2026-12-29'],                      // Malayalam tomorrow
+    ['ଆସନ୍ତାକାଲି ବିଲ', '2026-12-29'],                 // Odia tomorrow
+    ['ਭਲਕੇ ਬਿੱਲ', '2026-12-29'],                      // Punjabi tomorrow
+    ['१० तारीख को बिल', '2027-01-10'],                // Hindi Indic digits
+  ];
+  for (const [text, expected] of cases) assert.equal(whenFrom(text, TODAY), expected, text);
+
+  assert.deepEqual(repeatFrom('প্রতি মাসে 10 তারিখ'), { every: 1, unit: 'month' });
+  assert.deepEqual(repeatFrom('ஒவ்வொரு மாதமும் 5 தேதி'), { every: 1, unit: 'month' });
+  assert.deepEqual(repeatFrom('ప్రతి నెల 15 తేదీ'), { every: 1, unit: 'month' });
+  assert.deepEqual(repeatFrom('દર વર્ષે 14 જાન્યુઆરી'), { every: 1, unit: 'year' });
+});
+
+test('fixItemFromKnown catches model slips like Bengali scissors saved as knife', () => {
+  assert.equal(fixItemFromKnown('knife', ['কাঁচি'], 'কাঁচি টেবিলের ওপর আছে', 'save'), 'scissors');
+  assert.equal(fixItemFromKnown('knife', ['kainchi'], 'kainchi drawer mein hai', 'save'), 'scissors');
+  assert.equal(fixItemFromKnown('insurance bill', ['insurance bill'], 'Insurance bill almirah mein hai', 'save'), 'insurance bill');
+  assert.equal(fixItemFromKnown('torch', ['टॉर्च'], 'टॉर्च कहाँ है?', 'find'), 'torch');
+  assert.equal(fixItemFromKnown('insurance premium', ['insurance premium'], 'Insurance premium 10 March', 'bill_save'), 'insurance premium');
 });
