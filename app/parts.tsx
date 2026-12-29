@@ -24,23 +24,6 @@ export function useSeen<T extends HTMLElement>() {
   useEffect(() => { if (seen || !el) return; const o = new IntersectionObserver((x) => { if (x.some((e) => e.isIntersecting)) setSeen(true); }, { threshold: 0.35 }); o.observe(el); return () => o.disconnect(); }, [seen, el]);
   return [ref, seen] as const;
 }
-/** A place is a small almirah. Its doors open as you reach it, and stay shut while its photo is locked. */
-export function PlacePic({ photo, locked }: { photo: string | null; locked: boolean }) {
-  const [ref, seen] = useSeen<HTMLSpanElement>(), [here, setHere] = useState(false);
-  return <span className="pic" ref={ref} data-open={seen && here}>{photo && <img src={`/api/photo/${photo}`} alt="" loading="lazy" ref={(x) => { if (x?.complete && x.naturalWidth) setHere(true); }} onLoad={() => setHere(true)} />}<i className="flap l" /><i className="flap r" />{locked && <LockIcon />}</span>;
-}
-/** The page of a tear-off calendar. It turns when it comes into view, and again when the date changes. */
-export function Leaf({ date, late }: { date: string; late: boolean }) { const [ref, seen] = useSeen<HTMLSpanElement>(); return <span className="leaf" ref={ref} data-late={late} data-seen={seen} aria-hidden><b key={date}>{Number(date.slice(8, 10))}</b></span>; }
-/** Leans the almirah a little towards the mouse. */
-export function useLean<T extends HTMLElement>(ready: boolean) {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    const el = ref.current; if (!el || !matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
-    const move = (e: PointerEvent) => { const r = el.getBoundingClientRect(), k = (v: number) => Math.max(-1, Math.min(1, v)); el.style.setProperty('--ly', `${k((e.clientX - r.left - r.width / 2) / innerWidth) * 9}deg`); el.style.setProperty('--lx', `${k((r.top + r.height / 2 - e.clientY) / innerHeight) * 6}deg`); };
-    addEventListener('pointermove', move, { passive: true }); return () => removeEventListener('pointermove', move);
-  }, [ready]);
-  return ref;
-}
 /** Tells people the wait is the connection, not something they did. */
 export function Slow({ bar }: { bar?: boolean }) { const t = useText(), on = useSyncExternalStore(slow.watch, slow.now, () => false); return <div role="status">{on && <p className={bar ? 'slow foot' : 'slow'}>{t('The connection is slow. Still trying…')}</p>}</div>; }
 export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {

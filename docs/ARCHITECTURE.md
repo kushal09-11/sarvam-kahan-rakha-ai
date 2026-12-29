@@ -177,17 +177,14 @@ When two phones save at once, the version number catches it, and the second save
 ```
 app/            screens and API routes
   api/          one folder per route
-  page.tsx      main screen
-  bills.tsx     bills list and the bill form
-  lend.tsx      who has it, and the lending form
-  lang.tsx      the chosen language
-  score.tsx     Ghar Score
-  contacts.tsx  important numbers
-  parts.tsx     microphone, sheets and photo button
-  client.ts     requests, photo shrinking and recording
-  welcome.tsx   first screen: the scroll story, start and join
-  almirah3d.ts  the 3D almirah on the first screen, drawn in WebGL2 without a package
-  spot.tsx      the brass ring that follows the mouse
+  page.tsx      shows the Maachis design at /
+  home.tsx      everything the main screen does, without any looks: asking, answers, sheets, family
+  start.tsx     try a sample, start or join a home, and the language box
+  maachis/      the design in use: everything saved is a matchbox. art.tsx draws the labels, flame.ts the flame,
+                walk.ts the walk through the dark house on the landing page, in WebGL2 without a package,
+                folk.ts the people, the bot and the garden in it, painted as flat cut-outs
+  shapes.ts     small 3D shapes, shared by both designs
+  ghar/         a finished backup design at /ghar: the app is a house, drawn in WebGL2 without a package
 lib/
   lock.ts       levels, safety word, what may leave the server
   sound.ts      matches typed and spoken safety words

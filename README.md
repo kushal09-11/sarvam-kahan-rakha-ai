@@ -6,7 +6,7 @@ Ask your home where things are, in your own language, and see the exact spot in 
 
 Built for the Sarvam Year-End Hackathon, track: Stop Procrastinating.
 
-![Four screens from the sample home: the torch circled in a photo of the kitchen shelf, the list of bills, a locked item asking for the safety word, and Ghar Score at 6 out of 10](docs/images/screens.png)
+![Four screens: the first page with a matchbox and the things that jumped out of it, the torch circled in a photo of the kitchen shelf, everything saved as matchboxes with two of them sealed, and bills as matches burning down to their due date](docs/images/screens.png)
 
 - [Problem and solution](docs/PROBLEM_AND_SOLUTION.md)
 - [Architecture](docs/ARCHITECTURE.md)

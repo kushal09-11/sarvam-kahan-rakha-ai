@@ -11,5 +11,5 @@ import '@fontsource-variable/anek-gurmukhi';
 import '@fontsource-variable/anek-odia';
 import './globals.css';
 export const metadata: Metadata = { title: 'Kahan Rakha', description: 'Ask where anything at home is kept, in your own language.' };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#E6ECE8' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#FFC21A' };
 export default function Layout({ children }: { children: React.ReactNode }) { return <html lang="en"><body>{children}</body></html>; }

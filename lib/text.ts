@@ -49,6 +49,7 @@ export function textIn(lang: Lang, dict: Dict | null, words: Words = {}) {
     const d = Number(iso.slice(8, 10)), m = dict.months[Number(iso.slice(5, 7)) - 1];
     return MONTH_FIRST.has(lang) ? `${m} ${d}` : `${d} ${m}`;
   };
+  const month = (iso: string) => dict?.months[Number(iso.slice(5, 7)) - 1] ?? new Date(`${iso.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', timeZone: 'UTC' });
   /** Dates far ahead need the year, or a bill due in 15 months sounds like it is due in 3. */
   const dayYear = (iso: string, today = todayIST()) => day(iso) + (iso > addDays(today, 330) || iso < addDays(today, -330) ? `${MONTH_FIRST.has(lang) ? ',' : ''} ${iso.slice(0, 4)}` : '');
   const value = (name: string, vars: Vars): string => {
@@ -65,7 +66,7 @@ export function textIn(lang: Lang, dict: Dict | null, words: Words = {}) {
   };
   /** The sentence cut at its gaps, for screens that put bold text or a link inside. */
   const split = (k: Key) => raw(k).split(/\{(\w+)\}/).map((x, i) => ({ x, gap: i % 2 === 1 }));
-  return Object.assign(t, { lang, word, day, dayYear, msg, split, all: (lines: Line[]) => lines.map(([k, v]) => t(k, v)).join(' ') });
+  return Object.assign(t, { lang, word, day, month, dayYear, msg, split, all: (lines: Line[]) => lines.map(([k, v]) => t(k, v)).join(' ') });
 }
 export const english = textIn('en-IN', null);
 /** Every saved name in these lines, to find the ones that still need translating. */
