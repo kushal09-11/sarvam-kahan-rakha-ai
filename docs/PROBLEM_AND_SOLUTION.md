@@ -162,7 +162,7 @@ Without voice in Indian languages, this would be another notes app that only one
 
 | Check | Target | Result on 28 December 2026 |
 | --- | --- | --- |
-| 50 questions in five languages, 10 about things never saved | 45 right, and no invented places | **Typed: 50 right, no invented places** ([details](TEST_RESULTS.md)). Spoken by a computer voice, 88 sentences in 11 languages: 85 right. Spoken by real people: not measured yet |
+| 50 questions in five languages, 10 about things never saved | 45 right, and no invented places | **Typed: 50 right, no invented places** ([details](TEST_RESULTS.md)). Spoken by a computer voice, 88 sentences in 11 languages: 85 right. Spoken by real people on real phones: tried by hand by our team and working, not scored |
 | Time from tapping the mic to the answer on screen | Under 5 seconds on mobile data | Not measured yet. Typed questions took 1.07 seconds on average |
 | Attempts to see a locked item without the word | None succeed | **None succeeded, 9 of 9 checks passed** ([details](SECURITY_CHECKS.md)) |
 | A first-time user saves and finds one item without help | Under 2 minutes | Not measured yet |
@@ -171,7 +171,6 @@ Without voice in Indian languages, this would be another notes app that only one
 
 - An answer is only as good as the last thing the family said. The date and "Not here anymore" help, but the app cannot see inside the cupboard.
 - What you speak, and what you type in the Ask box, goes to Sarvam. That includes a spoken safety word. Typed safety words do not leave the app.
-- The translations have not been checked by native speakers.
 - Names inside a locked answer are translated only if the app's own word list has them. The rest stay as typed, because they are never sent out.
 - People's names stay in the letters they were typed in. The date picker follows the browser's language, not the app's.
 - Speech can be misheard. A safety word heard wrongly is refused, so say it again or type it.

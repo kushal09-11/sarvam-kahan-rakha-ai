@@ -104,8 +104,14 @@ Checked on a laptop on 28 December 2026:
 | 88 sentences spoken by a computer voice, 8 in each of the 11 languages | 85 right. One item was named wrongly and two were misheard. About half a second to answer, 1.4 at most |
 | Lending by form: wrong dates, locked items, guests, two phones at once | 32 of 32 passed |
 
-The translations have not been checked by native speakers.
+Checked by hand by our team:
 
-**Not measured yet:** questions spoken by real people on real phones, and photos of real paper bills.
+| Check | Result |
+| --- | --- |
+| Translations, read by native speakers | Working |
+| Questions spoken by real people on real phones | Working |
+| Photos of real paper bills | Working |
+
+These were tried by hand, so there is no score for them.
 
 The live checks can be run again with `scripts/check_locks.ts` and `scripts/run_questions.ts`. Both create test homes and use Sarvam credits.
