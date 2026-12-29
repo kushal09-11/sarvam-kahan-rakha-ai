@@ -91,8 +91,12 @@ function saveBill(h: Home, a: Access, m: Meaning): Answer {
   }
   return answer('saved', [[old ? 'Updated.' : 'Saved.'], dueText(b, todayIST()), ...repeatText(b)], { itemId: b.id, hush: b.level === 'locked' });
 }
-function whenBill(h: Home, a: Access, m: Meaning): Answer {
+function whenBill(h: Home, a: Access, m: Meaning, heard: string): Answer {
   const seen = (h.bills ?? []).filter((b) => canSee(b.level, a));
+  // Guests must not learn that private bills exist.
+  const pool = (a.role === 'guest' ? seen : h.bills ?? []).map((b) => ({ ...b, names: otherNames(b.name) }));
+  // Now and then the model leaves out which bill was asked about. If the sentence names a saved one, it is that one and not just the next one.
+  if (noName(m.item)) { const named = findItems([heard], pool.filter((b) => !PLAIN.has(flat(b.name)))); if (named.hit || named.maybe.length) m = { ...m, item: heard }; }
   if (noName(m.item)) {
     const today = todayIST(), open = seen.filter((b) => !isPaid(b)).sort((x, y) => x.due.localeCompare(y.due));
     const late = open.filter((b) => b.due < today), next = open.find((b) => b.due >= today);
@@ -101,8 +105,6 @@ function whenBill(h: Home, a: Access, m: Meaning): Answer {
     const more: Line[] = late.length < 2 ? [] : [late.length === 2 ? ['1 more is late too.'] : ['{n} more are late too.', { n: late.length - 1 }]];
     return answer('found', told.flatMap((b) => [dueText(b, today), ...(b === late[0] ? more : [])]), { itemId: told[0].id, hush: told.some((b) => b.level === 'locked') });
   }
-  // Guests must not learn that private bills exist.
-  const pool = (a.role === 'guest' ? seen : h.bills ?? []).map((b) => ({ ...b, names: otherNames(b.name) }));
   let r = findItems([m.item], pool);
   if (!r.hit && !r.maybe.length) r = findItems(m.names.filter((n) => !PLAIN.has(flat(n))), pool);
   if (r.maybe.length) return answer('choose', [['I know more than one. Which one do you mean?']], { choices: r.maybe.map((b) => ({ id: b.id, name: b.name })) });
@@ -111,10 +113,10 @@ function whenBill(h: Home, a: Access, m: Meaning): Answer {
 }
 
 /** Everything that changes or reveals an item goes through here, after the access check. */
-export function act(h: Home, me: Member, a: Access, m: Meaning, spot: Spot = {}): Answer {
+export function act(h: Home, me: Member, a: Access, m: Meaning, spot: Spot = {}, heard = ''): Answer {
   // Bills come first: they may have no item, and an action not handled here would mark an item as missing.
   if (m.action === 'bill_save') return saveBill(h, a, m);
-  if (m.action === 'bill_when') return whenBill(h, a, m);
+  if (m.action === 'bill_when') return whenBill(h, a, m, heard);
   if (m.action === 'unknown' || !m.item) return answer('none', [['I did not get that. Try "Where is the charger?" or "The charger is in the top drawer."']]);
   if (m.action === 'save') {
     if (a.role === 'guest') return answer('none', [['Guests can look for things but not save them.']]);

@@ -137,6 +137,14 @@ test('the next unpaid bill skips paid and hidden ones, and says when one is late
   assert.match(act(h, me, shut, said('bill_when', 'tax')).text, /marked as done/);
   assert.match(act(withBills(bill('gas', 0)), me, shut, said('bill_when')).text, /due today/);
 });
+test('a bill named in the sentence is found even when the model leaves its name out', () => {
+  const h = withBills(bill('insurance premium', 40, { level: 'locked' }), bill('electricity bill', 4), bill('Jio recharge', 6), bill('Airtel recharge', 9)), me = h.members[0];
+  const ask = (heard: string, a: Access = shut) => act(h, me, a, said('bill_when'), {}, heard);
+  assert.equal(ask('When is the insurance premium due?').kind, 'locked'); assert.match(ask('When is the insurance premium due?', open).text, /^Insurance premium/);
+  assert.match(ask('Airtel recharge kab hai?').text, /^Airtel recharge/);
+  for (const q of ['Agla bill kab hai?', 'When is my next bill due?', '']) assert.match(ask(q).text, /^Electricity bill/, q);
+  assert.ok(!/insurance|locked/i.test(ask('When is the insurance premium due?', guest).text), 'guests learn nothing');
+});
 test('asking for a bill never answers with a different one', () => {
   const h = withBills(bill('electricity bill', 4), bill('Jio recharge', 5), bill('Airtel recharge', 6)), me = h.members[0];
   const ask = (item: string, names: string[] = []) => act(h, me, shut, said('bill_when', item, { names }));

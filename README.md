@@ -11,7 +11,6 @@ Built for the Sarvam Year-End Hackathon, track: Stop Procrastinating.
 - [Problem and solution](docs/PROBLEM_AND_SOLUTION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [50-question test](docs/TEST_RESULTS.md) and [lock checks](docs/SECURITY_CHECKS.md)
-- [Who does what](docs/TEAM.md)
 
 ## What it does
 
@@ -77,7 +76,7 @@ Never commit `.env.local`. It is already in `.gitignore`.
 
 ## Tests
 
-`npm test` runs 49 tests of the locks, photo cleaning, matching, dates, bills, languages, Ghar Score and refusals. They need no key.
+`npm test` runs 50 tests of the locks, photo cleaning, matching, dates, bills, languages, Ghar Score and refusals. They need no key.
 
 Checked on the live link on 28 December 2026:
 
@@ -89,7 +88,15 @@ Checked on the live link on 28 December 2026:
 | Every button, in a desktop browser at phone size | All worked |
 | Bill photos, on 4 computer-made bills | 2 clear ones read correctly. A missing date and a blurry bill were left empty, not guessed |
 
-Checked on this version on a laptop, on the same day:
+Checked again on the live link on 29 December 2026, with the new design:
+
+| Check | Result |
+| --- | --- |
+| The same 50 typed questions | 49 right. Once the AI left out which bill was asked about, and the app named the next bill. Plain code now catches this, with its own test |
+| Lock checks | 9 of 9 passed |
+| "Where is the torch?" spoken by a computer voice in all 11 languages | 11 of 11 right |
+
+Checked on a laptop on 28 December 2026:
 
 | Check | Result |
 | --- | --- |
