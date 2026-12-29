@@ -8,12 +8,21 @@ const MicIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 export function Mic({ onAudio, onErr, busy, className = 'btn', label, big, onLive }: { onAudio: (b: Blob) => void; onErr: (m: string) => void; busy?: boolean; className?: string; label?: string; big?: boolean; onLive?: (on: boolean) => void }) {
   const t = useText(), name = label ?? t('Speak'); const [on, setOn] = useState(false); const rec = useRef<Rec | null>(null);
   useEffect(() => () => rec.current?.stop(), []);
+  const me = useRef<HTMLButtonElement>(null);
+  // The rings around the big button grow with the voice.
+  useEffect(() => { if (!on || !big) return; const box = me.current!.parentElement!; let id = 0, now = 0; const step = () => { now += ((rec.current?.level() ?? 0) - now) * 0.3; box.style.setProperty('--level', now.toFixed(3)); id = requestAnimationFrame(step); }; step(); return () => { cancelAnimationFrame(id); box.style.removeProperty('--level'); }; }, [on, big]);
   const go = async () => {
     if (rec.current) return rec.current.stop();
     try { rec.current = await record(); setOn(true); onLive?.(true); const b = await rec.current.done; rec.current = null; setOn(false); onLive?.(false); if (b.size) onAudio(b); }
     catch (e) { rec.current = null; setOn(false); onLive?.(false); onErr((e as Error).message); }
   };
-  return <button type="button" className={className} data-on={on} aria-pressed={on} disabled={busy} onClick={go} aria-label={on ? t('Stop recording') : name}>{big ? on ? <svg viewBox="0 0 24 24" aria-hidden><rect x="6" y="6" width="12" height="12" fill="currentColor" /></svg> : <MicIcon /> : on ? t('Stop') : name}</button>;
+  return <button ref={me} type="button" className={className} data-on={on} aria-pressed={on} disabled={busy} onClick={go} aria-label={on ? t('Stop recording') : name}>{big ? on ? <svg viewBox="0 0 24 24" aria-hidden><rect x="6" y="6" width="12" height="12" fill="currentColor" /></svg> : <MicIcon /> : on ? t('Stop') : name}</button>;
+}
+/** Marks a part of the page the first time it is scrolled into view, so it opens then and not before. */
+export function useSeen<T extends HTMLElement>() {
+  const [el, ref] = useState<T | null>(null), [seen, setSeen] = useState(false);
+  useEffect(() => { if (seen || !el) return; const o = new IntersectionObserver((x) => { if (x.some((e) => e.isIntersecting)) setSeen(true); }, { threshold: 0.35 }); o.observe(el); return () => o.disconnect(); }, [seen, el]);
+  return [ref, seen] as const;
 }
 /** Tells people the wait is the connection, not something they did. */
 export function Slow({ bar }: { bar?: boolean }) { const t = useText(), on = useSyncExternalStore(slow.watch, slow.now, () => false); return <div role="status">{on && <p className={bar ? 'slow foot' : 'slow'}>{t('The connection is slow. Still trying…')}</p>}</div>; }

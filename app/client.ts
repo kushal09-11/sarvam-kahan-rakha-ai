@@ -22,12 +22,16 @@ export async function shrink(f: File): Promise<Blob> {
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('This photo could not be read.'))), 'image/jpeg', 0.8));
 }
-export type Rec = { stop: () => void; done: Promise<Blob> };
+/** level is how loud the voice is right now, 0 to 1, for the rings around the button. */
+export type Rec = { stop: () => void; done: Promise<Blob>; level: () => number };
 export async function record(maxMs = 25_000): Promise<Rec> {
   if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') throw new Error('This browser cannot record. Type instead.');
   const s = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => { throw new Error('Allow the microphone in your browser, or type instead.'); });
   const type = ['audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)); const m = new MediaRecorder(s, type ? { mimeType: type } : undefined); const parts: Blob[] = [];
+  // Only computers measure loudness. Phones keep the recorder to themselves, so nothing can disturb the recording.
+  let level = () => 0.35, quiet = () => {};
+  if (matchMedia('(hover: hover)').matches) try { const x = new AudioContext(), a = x.createAnalyser(), d = new Uint8Array(a.fftSize = 256); x.createMediaStreamSource(s).connect(a); level = () => { a.getByteTimeDomainData(d); return Math.min(1, d.reduce((top, v) => Math.max(top, Math.abs(v - 128)), 0) / 60); }; quiet = () => { x.close().catch(() => {}); }; } catch { /* The rings move without it. */ }
   const stop = () => { if (m.state !== 'inactive') m.stop(); };
-  const done = new Promise<Blob>((ok) => { m.ondataavailable = (e) => parts.push(e.data); m.onstop = () => { clearTimeout(t); s.getTracks().forEach((x) => x.stop()); ok(new Blob(parts, { type: (type ?? m.mimeType).split(';')[0] })); }; });
-  m.start(); const t = setTimeout(stop, maxMs); return { stop, done };
+  const done = new Promise<Blob>((ok) => { m.ondataavailable = (e) => parts.push(e.data); m.onstop = () => { clearTimeout(t); quiet(); s.getTracks().forEach((x) => x.stop()); ok(new Blob(parts, { type: (type ?? m.mimeType).split(';')[0] })); }; });
+  m.start(); const t = setTimeout(stop, maxMs); return { stop, done, level };
 }

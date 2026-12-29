@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { Key } from '@/lib/i18n/keys';
 import { billCalendar } from '@/lib/ics';
 import type { SeenBill } from '@/lib/lock';
@@ -9,7 +9,7 @@ import { api, shrink } from './client';
 import { useText } from './lang';
 import { LevelPick, LockIcon, PhotoInput, Sheet } from './parts';
 
-type Open = Bill & { hidden: false };
+export type Open = Bill & { hidden: false };
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const every = (r: Repeat, t: Text) => (r.every === 1 ? t(`every ${r.unit}`) : t(`every {n} ${r.unit}s`, { n: r.every }));
 function when(b: Bill, today: string, t: Text) {
@@ -17,7 +17,8 @@ function when(b: Bill, today: string, t: Text) {
   return late > 0 ? t(late === 1 ? 'Late by {n} day' : 'Late by {n} days', { n: late }) : late === 0 ? t('Due today') : t('Due {dateY}', { date: b.due });
 }
 
-export function Bills({ bills, ai, guest, approved, today, add, setAdd, load, unlock }: { bills: SeenBill[]; ai: boolean; guest: boolean; approved: boolean; add: boolean; setAdd: (on: boolean) => void; today: string; load: () => Promise<void>; unlock: () => void }) {
+/** mark draws the picture beside each date, in the way each design wants. */
+export function Bills({ mark, bills, ai, guest, approved, today, add, setAdd, load, unlock }: { mark?: (b: Open) => ReactNode; bills: SeenBill[]; ai: boolean; guest: boolean; approved: boolean; add: boolean; setAdd: (on: boolean) => void; today: string; load: () => Promise<void>; unlock: () => void }) {
   const t = useText(), [sheet, setSheet] = useState<string | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState('');
   // Late bills have the oldest dates, so sorting by date puts them first. A one-time bill that is done leaves the list.
   const open = bills.filter((b): b is Open => !b.hidden && !(b.lastDone && !b.repeat)).sort((a, b) => a.due.localeCompare(b.due));
@@ -27,7 +28,7 @@ export function Bills({ bills, ai, guest, approved, today, add, setAdd, load, un
   return <section><div className="head"><h2>{t('Bills and recharges')}</h2>{!guest && <button className="btn" onClick={() => setAdd(true)}>{t('Add a bill')}</button>}</div>
     {err && <p className="err" role="alert">{t.msg(err)}</p>}
     {open.length + shut.length > 0 ? <ul className="list">
-      {open.map((b) => <li key={b.id}>{guest ? <span className="grow">{text(b)}</span> : <button className="itembtn" onClick={() => setSheet(b.id)}>{text(b)}</button>}{b.level === 'locked' && <LockIcon />}
+      {open.map((b) => <li key={b.id}>{mark?.(b)}{guest ? <span className="grow">{text(b)}</span> : <button className="itembtn" onClick={() => setSheet(b.id)}>{text(b)}</button>}{b.level === 'locked' && <LockIcon />}
         {!guest && (b.lastDone === today ? <span className="note">{t('Done today')}</span> : <button className="btn" aria-label={t('Done: {bill}', { bill: b.name })} disabled={!!busy} onClick={() => done(b.id)}>{t(busy === b.id ? 'Saving…' : 'Done')}</button>)}</li>)}
       {shut.map((b) => <li key={b.id}><button className="itembtn" onClick={unlock}><b>{up(t.word(b.name))}</b><small>{t('Locked')}</small></button><LockIcon /></li>)}</ul>
       : <p className="note">{t(guest ? 'No bills to show.' : 'No bills yet. Say “Jio recharge ends on 14 January”.')}</p>}
