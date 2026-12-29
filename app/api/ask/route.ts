@@ -27,7 +27,7 @@ export const POST = route(async (req) => {
       if (m.action === 'lend') m = { ...m, due: dueFrom(text) ?? m.due };
       // A tap plus one word is enough: "torch" while pointing at a shelf means it is kept there.
       if (place && m.action === 'unknown' && text.split(/\s+/).length <= 4) m = { ...m, action: 'save', item: text, names: [text] };
-      a = await updateHome(w.home.id, (h) => act(h, w.me, w.access, m, place ? { placeId: place.id, pin: pin(b.pin) } : {}));
+      a = await updateHome(w.home.id, (h) => act(h, w.me, w.access, m, place ? { placeId: place.id, pin: pin(b.pin) } : {}, text));
     }
   }
   const r = await inLanguage(a, lang, w.home);
